@@ -58,7 +58,7 @@ function menuUpdateProgram() {
   if (ok !== ui.Button.YES) return;
   var r = updateProgram_(m);
   if (r.error) ui.alert('更新失敗', r.error, ui.ButtonSet.OK);
-  else ui.alert('更新完成', '試算表程式已更新為 ' + m.build + '。使用者重新開啟網頁即可。', ui.ButtonSet.OK);
+  else { autoLog_('手動更新：' + CODE_BUILD + ' → ' + m.build); ui.alert('更新完成', '試算表程式已更新為 ' + m.build + '。使用者重新開啟網頁即可。', ui.ButtonSet.OK); }
 }
 function latestProgram_() {
   try {
@@ -91,9 +91,24 @@ function scriptApi_(method, path, body) {
   }
   return j || {};
 }
+function isCode_(f) { return f.name === 'Code' && f.type === 'SERVER_JS'; }
+/** 指向固定版本的網頁部署（HEAD 是開發測試用，沒有版本號，不動） */
+function webDeps_() {
+  return (scriptApi_('get', '/deployments').deployments || []).filter(function (d) {
+    var c = d.deploymentConfig || {};
+    return c.versionNumber && (d.entryPoints || []).some(function (e) { return e.entryPointType === 'WEB_APP'; });
+  });
+}
+function pointDeploy_(d, ver) {
+  scriptApi_('put', '/deployments/' + d.deploymentId, { deploymentConfig: { scriptId: ScriptApp.getScriptId(), versionNumber: ver, manifestFileName: 'appsscript', description: d.deploymentConfig.description || '環境巡檢' } });
+}
 function updateProgram_(m) {
   var lock = LockService.getScriptLock(); if (!lock.tryLock(30000)) return { error: '系統忙碌中，請稍後再試。' };
   try {
+    var props = PropertiesService.getScriptProperties(), done = null;
+    try { done = JSON.parse(props.getProperty('lastUpdate') || 'null'); } catch (x) {}
+    // 好幾支手機同時觸發自動更新：排在後面的不必再換一次
+    if (done && done.build === String(m.build) && Date.now() - done.at < 15 * 60000) return { ok: true, already: true };
     var res = UrlFetchApp.fetch(UPDATE_BASE + m.code + '?t=' + Date.now(), { muteHttpExceptions: true });
     if (res.getResponseCode() !== 200) return { error: '下載新版程式失敗（' + res.getResponseCode() + '）。' };
     var code = res.getContentText();
@@ -102,7 +117,7 @@ function updateProgram_(m) {
     if (code.indexOf('function doPost') < 0 || code.indexOf(SCHOOL_START_) >= 0 || /var CONFIG = \{/.test(code)) return { error: '下載的程式內容不正確，已停止更新。' };
     var content = scriptApi_('get', '/content');
     var files = content.files || [];
-    var main = files.filter(function (f) { return f.name === 'Code' && f.type === 'SERVER_JS'; })[0];
+    var main = files.filter(isCode_)[0];
     if (!main) return { error: '找不到專案裡的 Code 檔。' };
     if (!files.some(function (f) { return f.name === 'School' && f.type === 'SERVER_JS'; })) {
       var sp = splitSchool_(main.source);   // 手動部署或舊版：先把學校設定搬到 School 檔，免得被覆蓋
@@ -112,19 +127,102 @@ function updateProgram_(m) {
     main.source = code;
     scriptApi_('put', '/content', { files: files });
     var ver = scriptApi_('post', '/versions', { description: '更新試算表程式 ' + m.build });
-    var deps = scriptApi_('get', '/deployments').deployments || [], n = 0;
-    deps.forEach(function (d) {
-      var c = d.deploymentConfig || {};
-      var web = (d.entryPoints || []).some(function (e) { return e.entryPointType === 'WEB_APP'; });
-      if (!web || !c.versionNumber) return;   // 只更新網頁部署；HEAD（開發測試用）沒有版本號，略過
-      scriptApi_('put', '/deployments/' + d.deploymentId, { deploymentConfig: { scriptId: ScriptApp.getScriptId(), versionNumber: ver.versionNumber, manifestFileName: 'appsscript', description: c.description || '環境巡檢' } });
-      n++;
-    });
-    if (!n) return { error: '程式已更新，但找不到網頁部署；請以部署工具執行一次「部署或更新」。' };
-    return { ok: true, version: ver.versionNumber, deployments: n };
+    var deps = webDeps_();
+    if (!deps.length) return { error: '程式已更新，但找不到網頁部署；請以部署工具執行一次「部署或更新」。' };
+    var before = deps[0].deploymentConfig.versionNumber;
+    deps.forEach(function (d) { pointDeploy_(d, ver.versionNumber); });
+    // 記下換之前的版本，選單「還原上一版」用
+    props.setProperty('rollback', JSON.stringify({ from: ver.versionNumber, to: before, fromBuild: String(m.build), toBuild: String(CODE_BUILD) }));
+    props.setProperty('lastUpdate', JSON.stringify({ build: String(m.build), at: Date.now() }));
+    props.deleteProperty('skipBuild');
+    return { ok: true, version: ver.versionNumber, deployments: deps.length };
   } catch (e) {
     return { error: e.message };
   } finally { lock.releaseLock(); }
+}
+
+/** 還原成上一次「更新試算表程式」（手動或自動）之前的版本；還原掉的版本之後不會再自動裝回 */
+function rollbackProgram_() {
+  var lock = LockService.getScriptLock(); if (!lock.tryLock(30000)) return { error: '系統忙碌中，請稍後再試。' };
+  try {
+    var props = PropertiesService.getScriptProperties(), rb = null;
+    try { rb = JSON.parse(props.getProperty('rollback') || 'null'); } catch (x) {}
+    if (!rb || !rb.to) return { error: '沒有可以還原的紀錄。' };
+    var deps = webDeps_();
+    if (!deps.length) return { error: '找不到網頁部署。' };
+    if (deps.some(function (d) { return d.deploymentConfig.versionNumber !== rb.from; })) return { error: '更新之後系統又有其他變動（例如用部署工具更新過），無法在這裡還原；請改用部署工具執行「部署或更新」。' };
+    var old = (scriptApi_('get', '/content?versionNumber=' + rb.to).files || []).filter(isCode_)[0];
+    var cur = scriptApi_('get', '/content'), files = cur.files || [], main = files.filter(isCode_)[0];
+    if (!old || !main) return { error: '讀不到上一版的程式。' };
+    var src = old.source;
+    if (files.some(function (f) { return f.name === 'School'; }) && (src.indexOf(SCHOOL_START_) >= 0 || /var CONFIG = \{/.test(src))) {
+      var sp = splitSchool_(src); if (sp) src = sp.code;   // 上一版還沒拆出學校設定：只取通用部分，學校設定以 School 檔為準
+    }
+    main.source = src;
+    scriptApi_('put', '/content', { files: files });
+    deps.forEach(function (d) { pointDeploy_(d, rb.to); });
+    props.deleteProperty('rollback'); props.deleteProperty('lastUpdate');
+    props.setProperty('skipBuild', rb.fromBuild);
+    return { ok: true, build: rb.toBuild, skipped: rb.fromBuild };
+  } catch (e) {
+    return { error: e.message };
+  } finally { lock.releaseLock(); }
+}
+function menuRollbackProgram() {
+  var ui = SpreadsheetApp.getUi(), rb = null;
+  try { rb = JSON.parse(PropertiesService.getScriptProperties().getProperty('rollback') || 'null'); } catch (e) {}
+  if (!rb) { ui.alert('沒有可以還原的版本', '「還原上一版」只能退回由「更新試算表程式」或自動更新換上的版本，目前沒有這樣的紀錄。', ui.ButtonSet.OK); return; }
+  var ok = ui.alert('還原上一版', '目前版本：' + rb.fromBuild + '\n還原為：' + rb.toBuild + '\n\n只會更換程式，登記資料、網址、存取密碼與學校設定都不變。還原後，自動更新會略過 ' + rb.fromBuild + '，等有更新的版本才會再自動更新。要還原嗎？', ui.ButtonSet.YES_NO);
+  if (ok !== ui.Button.YES) return;
+  var r = rollbackProgram_();
+  if (r.error) { ui.alert('還原失敗', r.error, ui.ButtonSet.OK); return; }
+  autoLog_('已還原為 ' + r.build + '（自動更新會略過 ' + r.skipped + '）');
+  ui.alert('還原完成', '試算表程式已還原為 ' + r.build + '。使用者重新開啟網頁即可。', ui.ButtonSet.OK);
+}
+
+/* ---------------- 自動更新 ----------------
+ * 外部網址版的網頁發現 GitHub 上有較新的試算表程式時，會在背景呼叫 apiAutoUpdate，由試算表程式以擁有者的權限自行更新。
+ * 防護：「設定」工作表的「自動更新」改成「關閉」即停用；版本資訊的 manualSince（大改版）以前的系統仍需手動；10 分鐘內只試一次；
+ * 結果寫在「設定」工作表的「程式更新紀錄」；選單「還原上一版」可退回，退回的版本不會再自動裝回。 */
+var AUTO_KEY_ = '自動更新', AUTO_LOG_ = '程式更新紀錄';
+function autoUpdateOn_() {
+  var sh = setSheet_(), v = sh.getDataRange().getDisplayValues();
+  for (var i = 1; i < v.length; i++) if (v[i][0] === AUTO_KEY_) return !/關|停|否|off|no/i.test(String(v[i][1] || ''));
+  var r = sh.getLastRow() + 1;   // 還沒有這一列：補上（預設開啟），讓管理者看得到、改得到
+  sh.getRange(r, 1, 1, 2).setValues([[AUTO_KEY_, '開啟']]);
+  try { sh.getRange(r, 2).setNote('改成「關閉」即停止自動更新；仍可從選單「環境巡檢 → 更新試算表程式」手動更新。'); } catch (e) {}
+  return true;
+}
+function autoLog_(text) {
+  try { setSetting_(AUTO_LOG_, Utilities.formatDate(new Date(), CONFIG.TIMEZONE, 'yyyy/MM/dd HH:mm') + ' ' + text); } catch (e) {}
+}
+function apiAutoUpdate(pin) {
+  var e = check_(pin); if (e) return e;
+  if (!autoUpdateOn_()) return { skipped: 'off' };
+  var cache = CacheService.getScriptCache();
+  if (cache.get('autoUpdateTry')) return { skipped: 'recent' };
+  cache.put('autoUpdateTry', '1', 600);
+  var m = latestProgram_();
+  if (m.error) return { error: m.error };
+  if (String(m.build) <= String(CODE_BUILD)) return { upToDate: true, build: String(CODE_BUILD) };
+  if (m.manualSince && String(CODE_BUILD) < String(m.manualSince)) return { skipped: 'manual', build: m.build };   // 大改版：要在選單手動更新一次
+  var skip = PropertiesService.getScriptProperties().getProperty('skipBuild');
+  if (skip && String(m.build) <= skip) return { skipped: 'rolledBack', build: m.build };
+  var r = updateProgram_(m);
+  if (r.error) { autoLog_('自動更新到 ' + m.build + ' 失敗：' + r.error); return r; }
+  if (!r.already) autoLog_('自動更新：' + CODE_BUILD + ' → ' + m.build);
+  return { ok: true, build: m.build, already: !!r.already };
+}
+
+/** 部署工具完成前的自我檢查：試算表、Apps Script API（自動更新用）、連到 GitHub 更新網站，三項都要通過 */
+function apiSelfCheck(pin) {
+  var e = check_(pin); if (e) return e;
+  var r = { ok: false, build: String(CODE_BUILD), sheet: false, api: false, fetch: false };
+  try { setSheet_(); autoUpdateOn_(); r.sheet = true; } catch (x) { r.sheetMsg = String(x && x.message || x); }
+  try { scriptApi_('get', ''); scriptApi_('get', '/deployments'); r.api = true; } catch (x) { r.apiMsg = String(x && x.message || x); }
+  var m = latestProgram_(); r.fetch = !m.error; if (m.error) r.fetchMsg = m.error;
+  r.ok = r.sheet && r.api && r.fetch;
+  return r;
 }
 
 /* ---------------- 網頁（放在 Google 以外的網址）呼叫試算表程式的介面 ----------------
@@ -137,7 +235,7 @@ var API_FNS_ = {
   apiList: apiList, apiAdd: apiAdd, apiDelete: apiDelete,
   apiListNotices: apiListNotices, apiAddNotice: apiAddNotice, apiDeleteNotice: apiDeleteNotice,
   apiGetRules: apiGetRules, apiSaveRules: apiSaveRules, apiGetSettings: apiGetSettings, apiSaveSettings: apiSaveSettings,
-  apiRefreshScores: apiRefreshScores, apiWriteLedger: apiWriteLedger
+  apiRefreshScores: apiRefreshScores, apiWriteLedger: apiWriteLedger, apiAutoUpdate: apiAutoUpdate, apiSelfCheck: apiSelfCheck
 };
 function doPost(e) {
   var out;
@@ -196,7 +294,9 @@ function onOpen() {
     .addItem('重新計算扣分總表', 'menuRefreshScores')
     .addSeparator()
     .addItem('更新試算表程式', 'menuUpdateProgram')
+    .addItem('還原上一版', 'menuRollbackProgram')
     .addToUi();
+  try { autoUpdateOn_(); } catch (e) {}   // 「設定」工作表補上「自動更新」這一列
   // 有新的登記還沒算進扣分總表時，打開試算表就順便更新
   try {
     var lock = LockService.getScriptLock();
@@ -218,6 +318,7 @@ function setup() {
     noticeSheet_();
     zoneSheet_();
     setSheet_();
+    autoUpdateOn_();
   } catch (err) {
     throw new Error('沒有試算表的權限：' + PERM + '（' + err.message + '）');
   }
@@ -505,7 +606,7 @@ function markScores_(term) {
 }
 
 /** 重算扣分總表與扣分明細。force = true 時每個學期都重算 */
-var CODE_BUILD = '2026-12-09 19:55';   // 建置時填入版本；部署新版後第一次開啟網頁，會依新版的計算方式重算所有扣分表
+var CODE_BUILD = '2026-12-10 03:07';   // 建置時填入版本；部署新版後第一次開啟網頁，會依新版的計算方式重算所有扣分表
 
 function refreshScores_(force) {
   if (ensureZones_()) force = true;   // 掃區表是空的：先補上，全部班級才會出現在扣分總表

@@ -412,7 +412,7 @@ textarea.drop{outline:2px dashed var(--board-2);outline-offset:2px}
 <script>window.APP_FLAGS = {hosted: true};</script>
 <script>window.ZONES_DEFAULT = {"term":"","rows":[]};</script>
 <script>window.MAP_DEFAULT = null;</script>
-<script>window.APP_VERSION = "2026-12-09 19:55";</script>
+<script>window.APP_VERSION = "2026-12-10 03:07";</script>
 <script>
 'use strict';
 /* ===== 扣分與班級排序（網頁與 Google 試算表後端共用同一份程式；build.py 會把這段放進兩邊） ===== */
@@ -1555,10 +1555,12 @@ function renderSet(){
   if(Store.mode==='sheets')gs('apiInfo').then(function(i){
     if(!i||!i.build)return;
     $('versionInfo').textContent='網頁版本：'+(window.APP_VERSION||'未標示')+'｜試算表程式版本：'+i.build;
-    /* 外部網址版：和 GitHub 上最新的試算表程式比對，有新版就提醒管理者到試算表一鍵更新 */
-    if(FLAGS.hosted)fetch('backend/manifest.json',{cache:'no-store'}).then(function(r){return r.ok?r.json():null}).then(function(m){
-      if(m&&m.build&&String(m.build)>String(i.build))$('versionInfo').textContent+='。試算表程式有新版本（'+m.build+'）：請管理者在試算表選單「環境巡檢 → 更新試算表程式」按一下即可更新。';
-    }).catch(function(){});
+    /* 外部網址版：和 GitHub 上最新的試算表程式比對；平常會自動更新，大改版（manualSince）要管理者手動 */
+    if(FLAGS.hosted)latestBackend().then(function(m){
+      if(!m||!m.build||!(String(m.build)>String(i.build)))return;
+      $('versionInfo').textContent+=backendManual(m,i.build)?'。試算表程式有新版本（'+m.build+'），這次需要手動更新：請管理者在試算表選單「環境巡檢 → 更新試算表程式」按一下。'
+        :'。試算表程式有新版本（'+m.build+'），開啟網頁時會自動更新；若一直沒有更新，請管理者查看試算表「設定」工作表的「自動更新」與「程式更新紀錄」，或從選單「環境巡檢 → 更新試算表程式」手動更新。';
+    });
   }).catch(function(){});
   $('ruleRec').value=RULES.per;$('ruleNotice').value=RULES.notice;
   seg($('ruleUnit'),[['record','整筆扣一次'],['issue','每個問題各扣']],RULES.unit,function(v){saveRules({unit:v})});
@@ -1613,10 +1615,22 @@ function applySchool(title){
   if(school&&school!==SCHOOL_NAME){var oldDef=DEFAULTS.noticeTitle;SCHOOL_NAME=school;DEFAULTS.noticeTitle=school+' 外掃整潔區域勸導單';if(SET.noticeTitle===oldDef)SET.noticeTitle=DEFAULTS.noticeTitle}
   LS.set('schoolTitle',title);
 }
+/* 試算表程式自動更新：GitHub 上有較新的試算表程式時，請它自行更新（背景進行，不擋畫面；失敗就留給設定頁的提示） */
+function latestBackend(){return fetch('backend/manifest.json',{cache:'no-store'}).then(function(r){return r.ok?r.json():null}).catch(function(){return null})}
+function backendManual(m,build){return !!(m.manualSince&&String(build)<String(m.manualSince))}
+async function autoUpdateBackend(){
+  if(!FLAGS.hosted||!HELLO)return false;
+  var m=await latestBackend();
+  if(!m||!m.build||!(String(m.build)>String(HELLO.build))||backendManual(m,HELLO.build))return false;
+  try{var r=await gs('apiAutoUpdate');if(r&&r.ok){try{HELLO=await gs('apiHello')}catch(e){}return true}}catch(e){}
+  return false;
+}
 async function hostedPrepare(){
   if(Store.mode==='connect'){document.body.classList.add('need-connect');$('connectBox').hidden=false;$('loading').hidden=true;return false}
   applySchool(LS.get('schoolTitle',''));
-  try{HELLO=await gs('apiHello');applySchool(HELLO.title);if(!(HELLO.api>=REQUIRED_API))hostedWarn('試算表程式的版本太舊，部分功能可能無法使用。請管理者在試算表選單「環境巡檢 → 更新試算表程式」按一下即可更新。')}
+  try{HELLO=await gs('apiHello');applySchool(HELLO.title);
+    if(!(HELLO.api>=REQUIRED_API)){await autoUpdateBackend();   /* 網頁需要較新的試算表程式：先請它自行更新 */
+      if(!(HELLO.api>=REQUIRED_API))hostedWarn('試算表程式的版本太舊，部分功能可能無法使用。請管理者在試算表選單「環境巡檢 → 更新試算表程式」按一下即可更新。')}}
   catch(e){HELLO=null;hostedWarn('目前連不上試算表程式：'+e.message+'。仍可登記，連線恢復後會自動上傳。')}
   /* 平面圖：和試算表程式同一版就用手機上存的，不必每次下載 */
   var sc=LS.get('school',null);
@@ -1642,6 +1656,7 @@ async function start(){
   renderReg();renderSync();
   $('loading').hidden=true;
   if(Store.mode==='sheets')gs('apiRefreshScores').catch(function(){});   // 試算表還沒有這學期的扣分總表時順便建立（很快，不擋畫面）
+  if(FLAGS.hosted)autoUpdateBackend();   // GitHub 上有新版的試算表程式就請它自行更新（不擋畫面）
   await loadDay();
   renderBackupWarn();
   if(Store.mode==='sheets'){Store.flush();setInterval(function(){Store.flush()},20000);window.addEventListener('online',function(){Store.flush()})}
