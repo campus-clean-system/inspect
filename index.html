@@ -412,7 +412,7 @@ textarea.drop{outline:2px dashed var(--board-2);outline-offset:2px}
 <script>window.APP_FLAGS = {hosted: true};</script>
 <script>window.ZONES_DEFAULT = {"term":"","rows":[]};</script>
 <script>window.MAP_DEFAULT = null;</script>
-<script>window.APP_VERSION = "2026-12-09 17:39";</script>
+<script>window.APP_VERSION = "2026-12-09 19:55";</script>
 <script>
 'use strict';
 /* ===== 扣分與班級排序（網頁與 Google 試算表後端共用同一份程式；build.py 會把這段放進兩邊） ===== */
@@ -1552,7 +1552,14 @@ function download(name,text,type){
 function renderSet(){
   $('sharedHint').hidden=Store.mode==='local';
   $('versionInfo').textContent='網頁版本：'+(window.APP_VERSION||'未標示');
-  if(Store.mode==='sheets')gs('apiInfo').then(function(i){if(i&&i.build)$('versionInfo').textContent='網頁版本：'+(window.APP_VERSION||'未標示')+'｜試算表程式版本：'+i.build}).catch(function(){});
+  if(Store.mode==='sheets')gs('apiInfo').then(function(i){
+    if(!i||!i.build)return;
+    $('versionInfo').textContent='網頁版本：'+(window.APP_VERSION||'未標示')+'｜試算表程式版本：'+i.build;
+    /* 外部網址版：和 GitHub 上最新的試算表程式比對，有新版就提醒管理者到試算表一鍵更新 */
+    if(FLAGS.hosted)fetch('backend/manifest.json',{cache:'no-store'}).then(function(r){return r.ok?r.json():null}).then(function(m){
+      if(m&&m.build&&String(m.build)>String(i.build))$('versionInfo').textContent+='。試算表程式有新版本（'+m.build+'）：請管理者在試算表選單「環境巡檢 → 更新試算表程式」按一下即可更新。';
+    }).catch(function(){});
+  }).catch(function(){});
   $('ruleRec').value=RULES.per;$('ruleNotice').value=RULES.notice;
   seg($('ruleUnit'),[['record','整筆扣一次'],['issue','每個問題各扣']],RULES.unit,function(v){saveRules({unit:v})});
   seg($('ruleMode'),[['replace','取代那一次的分數'],['add','另外加扣']],RULES.mode,function(v){saveRules({mode:v})});
@@ -1597,7 +1604,7 @@ async function loadDay(){
   dayLoading=false;winRecs=rs;dayRecs=rs.filter(function(r){return r.date===d});renderReg();refreshBadgeFrom(winRecs,d);
 }
 /* ---------- 放在外部網址的版本：連線、校名、平面圖 ---------- */
-var HELLO=null;
+var HELLO=null,REQUIRED_API=1;   /* 網頁需要的試算表程式介面版本；網頁新增功能需要新的介面時調高 */
 function hostedWarn(msg,act,fn){$('hostedWarn').hidden=!msg;$('hostedWarnTxt').textContent=msg||'';var a=$('hostedAct');a.hidden=!act;if(act){a.textContent=act;a.onclick=fn}}
 function applySchool(title){
   title=String(title||'').trim();if(!title)return;
@@ -1609,7 +1616,7 @@ function applySchool(title){
 async function hostedPrepare(){
   if(Store.mode==='connect'){document.body.classList.add('need-connect');$('connectBox').hidden=false;$('loading').hidden=true;return false}
   applySchool(LS.get('schoolTitle',''));
-  try{HELLO=await gs('apiHello');applySchool(HELLO.title)}
+  try{HELLO=await gs('apiHello');applySchool(HELLO.title);if(!(HELLO.api>=REQUIRED_API))hostedWarn('試算表程式的版本太舊，部分功能可能無法使用。請管理者在試算表選單「環境巡檢 → 更新試算表程式」按一下即可更新。')}
   catch(e){HELLO=null;hostedWarn('目前連不上試算表程式：'+e.message+'。仍可登記，連線恢復後會自動上傳。')}
   /* 平面圖：和試算表程式同一版就用手機上存的，不必每次下載 */
   var sc=LS.get('school',null);
