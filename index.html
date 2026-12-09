@@ -1,0 +1,1791 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#1F4A3D">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%231F4A3D'/%3E%3Cpath d='M19 33l9 9 17-19' fill='none' stroke='%23F3D36B' stroke-width='7' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="環境登記">
+<link rel="alternate-icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%231F4A3D'/%3E%3Cpath d='M19 33l9 9 17-19' fill='none' stroke='%23F3D36B' stroke-width='7' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E">
+<title>校園環境整潔登記系統</title>
+<style>
+:root{
+  --board:#1F4A3D;--board-2:#2B5E4F;--chalk:#EAF2ED;--chalk-dim:#B9CCC2;--chalk-yellow:#F3D36B;
+  --ground:#F1F4F2;--paper:#FFFFFF;--line:#D3DCD7;--line-2:#B4C2BA;
+  --ink:#16201B;--ink-2:#52615A;--ink-3:#7A877F;--mark:#B9302A;--mark-bg:#FBEDEB;--ok:#2E7D4F;--warn:#B7791F;
+  --r:10px;--tabh:64px;
+  color-scheme:light;
+}
+*{box-sizing:border-box}
+[hidden]{display:none!important}
+html,body{margin:0;background:var(--ground);color:var(--ink);
+  font-family:"PingFang TC","Noto Sans TC","Microsoft JhengHei","Heiti TC",system-ui,sans-serif;
+  font-size:16px;line-height:1.6;-webkit-text-size-adjust:100%}
+button,input{font:inherit;color:inherit}
+button{cursor:pointer}
+:focus-visible{outline:3px solid var(--chalk-yellow);outline-offset:2px}
+.top{position:sticky;top:0;z-index:5;background:var(--board);color:var(--chalk);
+  display:flex;align-items:center;justify-content:space-between;padding:10px 16px;padding-top:calc(10px + env(safe-area-inset-top))}
+.brand{font-size:17px;font-weight:600;letter-spacing:.04em;line-height:1.25;min-width:0}
+.brand small{display:block;font-size:11px;font-weight:400;letter-spacing:.08em;color:var(--chalk-dim)}
+#who{max-width:7em;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+@media (max-width:360px){#who{display:none}}   /* 小螢幕先保留系統名稱與同步狀態 */
+.meta{display:flex;align-items:center;gap:10px;font-size:13px;color:var(--chalk-dim)}
+.sync{display:inline-flex;align-items:center;gap:6px;border:1px solid var(--board-2);border-radius:999px;padding:2px 10px 2px 8px;background:transparent;color:var(--chalk-dim);font-size:12px}
+.sync i{width:8px;height:8px;border-radius:50%;background:var(--chalk-dim);display:inline-block}
+.sync[data-s="ok"] i{background:#6FD39A}.sync[data-s="wait"] i{background:var(--chalk-yellow)}.sync[data-s="err"] i{background:#FF8A80}
+main{max-width:640px;margin:0 auto;padding:12px 16px calc(var(--tabh) + 120px)}
+.tab{animation:none}
+h2{font-size:20px;margin:6px 0 10px;font-weight:600}
+h3{font-size:15px;margin:0 0 8px;font-weight:600;display:flex;align-items:baseline;gap:8px}
+h3 small{font-size:12px;color:var(--ink-3);font-weight:400}
+.step{background:var(--paper);border:1px solid var(--line);border-radius:var(--r);padding:12px 12px 14px;margin:0 0 10px}
+.row{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+.row.between{justify-content:space-between}
+.chips{display:flex;flex-wrap:wrap;gap:8px}
+.chip{min-height:44px;padding:8px 13px;border-radius:8px;border:1px solid var(--line-2);background:var(--paper);font-size:15px;line-height:1.3;position:relative}
+.chip[aria-pressed="true"]{background:var(--board);border-color:var(--board);color:#fff}
+.chip.add-other{border-style:dashed;color:var(--ink-2)}
+.chip .badge{position:absolute;top:-7px;right:-7px;min-width:20px;height:20px;padding:0 5px;border-radius:999px;background:var(--mark);color:#fff;font-size:12px;line-height:20px;text-align:center}
+.seg{display:flex;border:1px solid var(--line-2);border-radius:8px;overflow:hidden;margin-bottom:10px}
+.seg button{flex:1;min-height:42px;border:0;background:var(--paper);font-size:15px;border-left:1px solid var(--line-2)}
+.seg button:first-child{border-left:0}
+.seg button[aria-pressed="true"]{background:var(--board);color:#fff}
+.seg.slot{display:inline-flex;margin:0;flex:0 0 auto}.seg.slot button{flex:0 0 auto;min-height:38px;padding:0 14px;font-size:15px}
+.slot-tag{display:inline-block;font-size:12px;color:var(--ink-2);border:1px solid var(--line-2);border-radius:6px;padding:0 5px;margin-right:6px}
+input[type=text],input[type=search],input[type=date],input[type=password]{width:100%;min-height:44px;padding:8px 12px;border:1px solid var(--line-2);border-radius:8px;background:var(--paper);font-size:16px}
+input[type=date]{width:auto}
+textarea{width:100%;padding:8px 12px;border:1px solid var(--line-2);border-radius:8px;background:var(--paper);font:inherit;font-size:14px}
+.banner{background:#FFF6DB;border:1px solid #EBCB6B;color:#5C4500;border-radius:var(--r);padding:10px 12px;margin:0 0 10px;font-size:14px;display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap}
+.banner.bad{background:var(--mark-bg);border-color:#E7B9B5;color:var(--mark)}
+.banner .btn{min-height:36px;padding:4px 12px;font-size:14px;flex-shrink:0}
+.repeat{margin:0 0 8px;padding:8px 10px;border-radius:8px;background:var(--mark-bg);color:var(--mark);font-size:14px;font-weight:600}
+.tag{display:inline-block;margin-top:3px;padding:1px 8px;border-radius:999px;background:var(--mark-bg);color:var(--mark);font-size:12px;font-weight:600}
+.notice{background:var(--paper);border:1px solid var(--line);border-radius:var(--r);margin:0 0 12px;overflow:hidden}
+.notice-head{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:10px 12px;background:var(--mark-bg)}
+.notice-head b{color:var(--mark);font-size:15px}
+.notice-head .cnt{color:var(--mark);font-weight:600;white-space:nowrap;font-variant-numeric:tabular-nums;font-size:14px}
+.notice pre{margin:0;padding:10px 12px;white-space:pre-wrap;word-break:break-word;font-family:inherit;font-size:14px;line-height:1.7;color:var(--ink)}
+.notice .btn{margin:0 0 0 0}
+.notice .acts{display:flex;flex-wrap:wrap;gap:8px;padding:0 12px 12px}
+.btn.issue{border-color:#E7B9B5;color:var(--mark);font-weight:600}
+.notice.issued .notice-head{background:var(--ground)}
+.notice.issued .notice-head b,.notice.issued .notice-head .cnt{color:var(--ink-2)}
+.score-row{display:flex;justify-content:space-between;align-items:center;gap:10px;width:100%;padding:10px 0;border:0;background:transparent;text-align:left;font-size:15px}
+.score-row .pts{color:var(--mark);font-weight:600;font-variant-numeric:tabular-nums;white-space:nowrap}
+.score-row small{display:block;color:var(--ink-3);font-size:12px}
+.ledger{background:var(--ground);border-radius:8px;padding:8px 10px;margin:0 0 8px;font-size:14px}
+.ledger .lr{display:grid;grid-template-columns:3.4em minmax(0,1fr) 2.6em;gap:6px;padding:4px 0;border-bottom:1px solid var(--line)}
+.ledger .lr:last-of-type{border-bottom:0}
+.ledger .lr.n{color:var(--mark);font-weight:600}
+.ledger .lr span:last-child{text-align:right;font-variant-numeric:tabular-nums}
+.tabs .nbadge{position:absolute;top:6px;left:calc(50% + 6px);min-width:18px;height:18px;padding:0 5px;border-radius:999px;background:var(--mark);color:#fff;font-size:11px;line-height:18px;font-weight:600}
+.tabs button{position:relative}
+input[type=number]{min-height:44px;padding:8px 12px;border:1px solid var(--line-2);border-radius:8px;background:var(--paper);font-size:16px;margin-top:4px;display:block}
+.mapwrap{overflow:auto;max-height:60vh;border:1px solid var(--line);border-radius:8px;background:#fff;-webkit-overflow-scrolling:touch;overscroll-behavior:contain}
+.mapinner{position:relative;width:1050px}
+.mapinner img{display:block;width:100%;height:auto;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}
+.mapinner svg{position:absolute;left:0;top:0;width:100%;height:100%}
+.mapinner img{transition:opacity .2s}
+.mapinner.colored img{opacity:.72}
+.hs{fill:rgba(0,0,0,0);stroke:rgba(0,0,0,0);stroke-width:1.5px;vector-effect:non-scaling-stroke;cursor:pointer}
+/* 依掃區類型上色：一眼看出哪些地方可以點、是什麼掃區 */
+.hs.t-yard{fill:rgba(46,139,87,.20);stroke:#2E8B57}
+.hs.t-toilet{fill:rgba(43,108,176,.18);stroke:#2B6CB0}
+.hs.t-stair{fill:rgba(199,119,0,.20);stroke:#C77700}
+.hs.t-other{fill:rgba(123,79,179,.16);stroke:#7B4FB3}
+.hs.mine{stroke:#1F4A3D;stroke-width:3px;stroke-dasharray:6 4}
+.hs.today{fill:rgba(185,48,42,.30)}
+.hs.rep{fill:rgba(185,48,42,.46);stroke:#B9302A;stroke-width:3px}
+.hs.sel{stroke:#1F4A3D;stroke-width:4px;stroke-dasharray:none}
+.hs:focus{outline:none;stroke:#E0A800;stroke-width:4px}
+.hs.hs-detail{fill:rgba(31,74,61,.10);stroke:#1F4A3D;stroke-width:2.5px;stroke-dasharray:8 5}
+.hs.flash{animation:flash 1.2s ease-in-out 2}
+@keyframes flash{50%{fill:rgba(224,168,0,.55)}}
+@media (prefers-reduced-motion:reduce){.hs.flash{animation:none;fill:rgba(224,168,0,.45)}}
+.lbls{pointer-events:none;display:none}
+.mapinner.zoomed .lbls{display:inline}
+.lbl rect{fill:#fff;stroke:rgba(0,0,0,.25);stroke-width:1px;vector-effect:non-scaling-stroke}
+.lbl text{font-size:19px;font-weight:700;fill:#1F2A26}
+.lbl.mine text{fill:#fff}.lbl.mine rect{fill:#1F4A3D;stroke:#1F4A3D}
+.regions{flex-wrap:nowrap;overflow-x:auto;padding-bottom:4px;margin-bottom:6px;-webkit-overflow-scrolling:touch}
+.regions .chip{flex:0 0 auto}
+.maphint{font-size:13px;color:var(--ink-2);margin:0 0 6px}
+.blk{fill:rgba(0,0,0,0);cursor:not-allowed}
+.zbtn{min-width:44px;min-height:40px;padding:4px 10px}
+.legend .lg{display:inline-block;width:14px;height:14px;border-radius:3px;vertical-align:-2px;margin-right:4px;box-sizing:border-box}
+.lg.today{background:rgba(185,48,42,.30)}.lg.rep{background:rgba(185,48,42,.46);border:2px solid #B9302A}.lg.sel{border:3px solid #1F4A3D}
+.lg.t-yard{background:rgba(46,139,87,.20);border:2px solid #2E8B57}.lg.t-toilet{background:rgba(43,108,176,.18);border:2px solid #2B6CB0}
+.lg.t-stair{background:rgba(199,119,0,.20);border:2px solid #C77700}.lg.t-other{background:rgba(123,79,179,.16);border:2px solid #7B4FB3}
+.lg.mine{border:2px dashed #1F4A3D}.lg.detail{border:2px dashed #1F4A3D;background:rgba(31,74,61,.10)}
+.sum-ok{color:var(--ok)}.sum-bad{color:var(--mark)}
+#zoneSummary ul{margin:6px 0 0;padding-left:1.2em}
+.mt{margin-top:10px}
+.desc{font-size:13px;color:var(--ink-2);margin:8px 0 0}
+.desc.alert{color:var(--mark);background:var(--mark-bg);padding:8px 10px;border-radius:8px}
+.sub{margin-top:10px;padding:10px;border-radius:8px;background:var(--ground);border:1px solid var(--line)}
+.sub-title{font-size:13px;color:var(--ink-2);margin:0 0 8px}
+.err{color:var(--mark);font-size:14px;margin:6px 0 0;min-height:0}
+.err:empty{display:none}
+.btn{min-height:44px;padding:8px 16px;border-radius:8px;border:1px solid var(--line-2);background:var(--paper);font-size:15px}
+.btn.primary{background:var(--board);border-color:var(--board);color:#fff;font-weight:600}
+.btn.wide{width:100%}
+.btn.ghost{border-color:transparent;background:transparent;color:var(--ink-2)}
+.btn.danger{color:var(--mark);border-color:#E7B9B5}
+.rows li .btn{white-space:nowrap;flex-shrink:0}
+body.need-connect #tab-reg > :not(#connectBox),body.need-connect .tabs,body.need-connect .addbar{display:none!important}
+.addbar{position:fixed;left:0;right:0;bottom:var(--tabh);z-index:4;background:var(--paper);border-top:1px solid var(--line);padding:10px 16px calc(10px)}
+.addbar-in{max-width:640px;margin:0 auto}
+.preview{font-size:14px;color:var(--ink-2);margin:0 0 8px;min-height:22px;overflow-wrap:anywhere}
+.preview b{color:var(--ink);font-weight:600}
+.search-results{display:flex;flex-direction:column;gap:6px;margin-top:8px}
+.search-results button{text-align:left;min-height:44px;padding:8px 12px;border:1px solid var(--line);border-radius:8px;background:var(--paper);font-size:15px}
+.search-results small{color:var(--ink-3);display:block;font-size:12px}
+.board{background:var(--board);border-radius:12px;padding:16px;margin:10px 0 12px;border:6px solid #3B2E22;box-shadow:inset 0 0 0 1px rgba(255,255,255,.06)}
+.board pre{margin:0;white-space:pre-wrap;word-break:break-word;color:var(--chalk);font-family:inherit;font-size:16px;line-height:1.75}
+.board pre .dept{color:var(--chalk-yellow)}
+.rows{list-style:none;margin:0;padding:0}
+.rows li{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:10px 0;border-bottom:1px solid var(--line)}
+.rows li:last-child{border-bottom:0}
+.rows .txt{overflow-wrap:anywhere;font-size:15px}
+.rows .txt small{display:block;color:var(--ink-3);font-size:12px}
+.card{background:var(--paper);border:1px solid var(--line);border-radius:var(--r);padding:12px;margin:0 0 12px}
+.metrics{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:8px;margin:0 0 12px}
+.metrics>div{grid-column:span 2}
+.metrics>div:nth-child(n+4){grid-column:span 3}
+.metrics div{background:var(--paper);border:1px solid var(--line);border-radius:var(--r);padding:10px}
+.metrics b{display:block;font-size:24px;font-weight:600;font-variant-numeric:tabular-nums}
+.metrics span{font-size:12px;color:var(--ink-2)}
+.bars{list-style:none;margin:0;padding:0}
+.bars li{display:grid;grid-template-columns:6.6em minmax(0,1fr) 2.5em;align-items:center;gap:8px;padding:6px 0;font-size:14px}
+.bars .bar{height:10px;border-radius:5px;background:var(--ground);overflow:hidden}
+.bars .bar i{display:block;height:100%;background:var(--mark)}
+.bars .n{text-align:right;font-variant-numeric:tabular-nums;font-weight:600}
+.bars .lbl{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.bars li small{grid-column:2/4;color:var(--ink-3);font-size:12px;margin-top:-4px}
+.empty{color:var(--ink-3);font-size:14px;padding:6px 0}
+.bars li.empty{display:block}
+label.f{display:block;font-size:14px;color:var(--ink-2);margin:0 0 12px}
+label.f input{margin-top:4px;color:var(--ink)}
+.tabs{position:fixed;left:0;right:0;bottom:0;z-index:6;height:calc(var(--tabh) + env(safe-area-inset-bottom));padding-bottom:env(safe-area-inset-bottom);
+  background:var(--paper);border-top:1px solid var(--line);display:flex}
+.tabs button{flex:1;border:0;background:transparent;font-size:13px;color:var(--ink-3);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px}
+.tabs button svg{width:22px;height:22px;stroke:currentColor;fill:none;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+.tabs button[aria-current="page"]{color:var(--board);font-weight:600}
+.toast{position:fixed;left:50%;transform:translateX(-50%);top:calc(58px + env(safe-area-inset-top));z-index:9;background:var(--ink);color:#fff;padding:10px 16px;border-radius:999px;font-size:14px;max-width:90vw;opacity:0;pointer-events:none;transition:opacity .2s}
+.toast.show{opacity:1}
+
+.loading{position:fixed;inset:0;z-index:20;background:var(--ground);display:flex;align-items:center;justify-content:center;flex-direction:column;gap:8px;color:var(--ink-2)}
+.filebtn{display:inline-flex;align-items:center}
+.filebtn input{display:none}
+.filelink{display:inline-flex;align-items:center;min-height:36px;font-size:14px;color:var(--board-2);text-decoration:underline;cursor:pointer}
+.filelink input{display:none}
+textarea.drop{outline:2px dashed var(--board-2);outline-offset:2px}
+@media (prefers-reduced-motion:reduce){.toast{transition:none}}
+</style>
+</head>
+<body>
+<div class="loading" id="loading">讀取資料中…</div>
+<header class="top">
+  <div class="brand"><small id="brandSchool"></small>校園環境整潔登記系統</div>
+  <div class="meta"><span id="who"></span><button class="sync" id="sync" type="button" data-s="local"><i></i><span id="syncTxt">本機</span></button></div>
+</header>
+
+<main>
+<!-- 登記 -->
+<section class="tab" id="tab-reg">
+  <div class="card" id="connectBox" hidden>
+    <h3>連線到系統</h3>
+    <p class="desc" style="margin-top:0">請用手機相機掃描系統的 QR 碼開啟。若手邊只有網址，也可以貼在下面。</p>
+    <label class="f">系統網址<input type="url" id="connectUrl" placeholder="https://…" autocomplete="off"></label>
+    <p class="err" id="connectErr"></p>
+    <button class="btn primary" type="button" id="connectBtn">連線</button>
+  </div>
+  <div class="banner bad" id="hostedWarn" hidden><span id="hostedWarnTxt"></span> <button class="btn" type="button" id="hostedAct" hidden></button></div>
+  <div class="banner bad" id="storageWarn" hidden>這個瀏覽器不能保存資料（可能開了無痕模式），登記的紀錄會不見。請改用一般模式開啟。</div>
+  <div class="banner" id="backupWarn" hidden><span id="backupWarnTxt"></span> <button class="btn" type="button" id="backupNow">現在備份</button></div>
+  <div class="row between" style="margin-bottom:10px;gap:8px;flex-wrap:wrap">
+    <div class="row" style="gap:8px;flex-wrap:wrap">
+      <label class="row" style="gap:8px;font-size:14px;color:var(--ink-2)">巡檢日期 <input type="date" id="regDate"></label>
+      <div class="seg slot" id="regSlot" role="group" aria-label="上午或下午"></div>
+    </div>
+    <span id="regCount" style="font-size:14px;color:var(--ink-2)"></span>
+  </div>
+  <input type="search" id="search" placeholder="搜尋掃區或班級，如：廁所19、一和" autocomplete="off">
+  <div class="search-results" id="searchResults"></div>
+
+  <div class="seg mt" id="viewSeg"></div>
+  <div class="step" id="mapStep" hidden>
+    <div class="row between" style="margin-bottom:8px">
+      <h3 style="margin:0">平面圖</h3>
+      <div class="row" style="gap:6px" id="zoomRow">
+        <button class="btn zbtn" id="zoomOut" type="button" aria-label="縮小">－</button>
+        <button class="btn zbtn" id="zoomIn" type="button" aria-label="放大">＋</button>
+      </div>
+    </div>
+    <p class="maphint" id="mapHint">先點一個區域放大，再點有顏色的掃區登記。</p>
+    <div class="chips regions" id="mapRegions" role="group" aria-label="跳到區域"></div>
+    <div class="mapwrap" id="mapWrap"><div class="mapinner colored" id="mapInner"><img id="mapImg" alt="外掃區域分配圖" draggable="false"><svg id="mapSvg" xmlns="http://www.w3.org/2000/svg" role="group" aria-label="可點選的掃區"></svg></div></div>
+    <div id="detailBox" hidden>
+      <div class="row between" style="margin:2px 0 8px"><b id="detailTitle" style="font-size:15px"></b><button class="btn" id="detailClose" type="button">回平面圖</button></div>
+      <div class="mapwrap"><div class="mapinner" id="detailInner" style="width:100%"><img id="detailImg" alt="操場詳圖" draggable="false"><svg id="detailSvg" xmlns="http://www.w3.org/2000/svg" role="group" aria-label="可點選的掃區"></svg></div></div>
+      <p class="desc" id="detailNote"></p>
+    </div>
+    <div class="sub" id="mapPick" hidden></div>
+    <p class="desc legend"><span class="lg t-yard"></span>庭院　<span class="lg t-toilet"></span>廁所　<span class="lg t-stair"></span>樓梯　<span class="lg t-other"></span>走廊等　<span class="lg detail"></span>點開看細圖</p>
+    <p class="desc legend" style="margin-top:2px"><span class="lg today"></span>這個時段已登記　<span class="lg rep"></span>兩週內重複　<span class="lg mine"></span>選取班級的掃區　<span class="lg sel"></span>目前選取</p>
+    <p class="desc" style="margin-top:4px">放大後每塊掃區會標出負責班級。導師辦公室、電梯前平面、教室旁空地、洗手台等不在圖上，請切換到「清單」選。</p>
+  </div>
+
+  <div class="step" id="clsStep">
+    <h3>班級</h3>
+    <div class="seg" id="dept"></div>
+    <div class="seg" id="grade"></div>
+    <div class="chips" id="cls"></div>
+  </div>
+  <div class="step">
+    <h3 id="zoneTitle">掃區</h3>
+    <div class="chips" id="zone"></div>
+    <p class="desc" id="zoneDesc"></p>
+  </div>
+  <div class="step">
+    <h3>位置 <small>可略過</small></h3>
+    <div class="chips" id="loc"></div>
+    <input type="text" id="locOther" class="mt" placeholder="其他位置（自填），例如：花台">
+  </div>
+  <div class="step">
+    <h3>待加強重點 <small>可複選</small></h3>
+    <div class="chips" id="iss"></div>
+    <div class="sub" id="trashBox" hidden>
+      <p class="sub-title">垃圾種類（可複選，不選就寫「有垃圾」）</p>
+      <div class="chips" id="trash"></div>
+      <input type="text" id="trashOther" class="mt" placeholder="其他垃圾（自填），例如：便當盒">
+    </div>
+    <input type="text" id="issOther" class="mt" hidden placeholder="其他（自填整句），例如：打掃準則請復原">
+  </div>
+</section>
+
+<!-- 訊息 -->
+<section class="tab" id="tab-msg" hidden>
+  <div class="row between" style="gap:8px;flex-wrap:wrap">
+    <div class="row" style="gap:8px;flex-wrap:wrap">
+      <label class="row" style="gap:8px;font-size:14px;color:var(--ink-2)">日期 <input type="date" id="msgDate"></label>
+      <div class="seg slot" id="msgSlot" role="group" aria-label="上午、下午或全天"></div>
+    </div>
+    <span id="msgCount" style="font-size:14px;color:var(--ink-2)"></span>
+  </div>
+  <div class="board" aria-label="無聲廣播預覽"><pre id="msgOut"></pre></div>
+  <button class="btn primary wide" id="copyBtn" type="button">複製訊息</button>
+  <h3 class="mt" style="margin-top:20px" id="msgListTitle">這天的登記</h3>
+  <div class="card"><ul class="rows" id="msgList"></ul></div>
+</section>
+
+<!-- 紀錄 -->
+<section class="tab" id="tab-stats" hidden>
+  <div class="seg" id="range"></div>
+  <div class="row" id="customRange" hidden style="margin:-2px 0 12px">
+    <input type="date" id="from"> 到 <input type="date" id="to">
+  </div>
+  <div class="metrics">
+    <div><b id="mTotal">0</b><span>筆登記</span></div>
+    <div><b id="mClasses">0</b><span>個班級</span></div>
+    <div><b id="mDays">0</b><span>個巡檢日</span></div>
+    <div><b id="sTotal">0</b><span>扣分合計</span></div>
+    <div><b id="sNotices">0</b><span>張勸導單</span></div>
+  </div>
+  <div class="card" id="scoreCard">
+    <h3>各班扣分 <small id="ruleHint"></small></h3>
+    <ul class="rows" id="scoreList"></ul>
+    <div class="row mt">
+      <button class="btn" id="copyScores" type="button">複製扣分總表（各班 × 日期）</button>
+    </div>
+    <p class="hint" id="scoreSheetHint" hidden>試算表裡的「扣分總表」「扣分明細」會自動更新，不用另外按。</p>
+  </div>
+  <div class="card"><h3>問題類型</h3><ul class="bars" id="issueList"></ul></div>
+  <div class="card"><h3>常見人為垃圾</h3><ul class="bars" id="trashList"></ul></div>
+  <div class="row">
+    <button class="btn" id="exportBtn" type="button">匯出 CSV</button>
+    <button class="btn" id="sheetBtn" type="button" hidden>開啟 Google 試算表（需有權限）</button>
+  </div>
+</section>
+
+<!-- 設定 -->
+<section class="tab" id="tab-warn" hidden>
+  <h2 style="margin-bottom:2px">勸導單</h2>
+  <p class="desc" id="noticeIntro" style="margin:0 0 12px"></p>
+  <div class="row" style="margin-bottom:12px">
+    <button class="btn" id="copyNoticeList" type="button">複製一覽表（給導師／學務處）</button>
+  </div>
+  <div id="noticeList"></div>
+  <h3 style="margin-top:22px">已開立的勸導單 <small id="issuedHint"></small></h3>
+  <div class="row" id="issuedActs" style="margin-bottom:12px" hidden><button class="btn" id="issuedToday" type="button"></button></div>
+  <div id="issuedList"></div>
+</section>
+
+<section class="tab" id="tab-set" hidden>
+  <div class="card">
+    <label class="f">檢查人（會記在每筆登記上）<input type="text" id="setWho" placeholder="王老師"></label>
+    <label class="f" id="pinWrap" hidden>存取密碼（試算表有設定才需要）<input type="password" id="setPin" autocomplete="off"></label>
+    <p class="hint" id="homeHint" hidden>iPhone 加入主畫面：請先在此填好檢查人與存取密碼，再「分享 → 加入主畫面」，主畫面圖示會記住這兩項。之後若要更改，請刪除圖示並重新加入。</p>
+    <p class="hint" id="sharedHint" hidden>以下的廣播、勸導單與重複提醒設定，以及下方的自訂常用語、垃圾種類，存在試算表、所有人共用：在任何一支手機修改，大家都會跟著改變。</p>
+    <label class="f">廣播標題（「{日期}」會換成巡檢日期，「{時段}」會換成上午或下午）<input type="text" id="setHeader"></label>
+    <label class="f">當天沒有登記時的訊息<input type="text" id="setEmpty"></label>
+    <label class="f">勸導單標題（第一個空格後的文字在 Word 中為粗體）<input type="text" id="setNoticeTitle"></label>
+    <label class="f">勸導單結尾文字<input type="text" id="setNoticeEnd"></label>
+    <label class="f" style="margin-bottom:0">重複提醒：同班、同掃區、同問題在幾天內出現兩次以上就提醒<input type="number" id="setRepeat" min="3" max="60" step="1" inputmode="numeric" style="width:6em;margin-left:0"></label>
+  </div>
+  <div class="card">
+    <h3>扣分規則 <small>改了以後，統計會依新規則重新計算</small></h3>
+    <label class="f">每一筆缺失扣幾分<input type="number" id="ruleRec" min="0" max="20" step="1" inputmode="numeric" style="width:6em"></label>
+    <p class="desc" style="margin:0 0 6px">一筆登記同時有好幾個問題時：</p>
+    <div class="seg" id="ruleUnit"></div>
+    <label class="f">開勸導單的那一次扣幾分<input type="number" id="ruleNotice" min="0" max="50" step="1" inputmode="numeric" style="width:6em"></label>
+    <div class="seg" id="ruleMode"></div>
+    <p class="desc" id="ruleExample" style="margin-top:0"></p>
+  </div>
+  <div class="card"><h3>自訂常用語 <small>在「其他」填過的句子會存在這裡</small></h3><ul class="rows" id="setPhrases"></ul></div>
+  <div class="card"><h3>自訂垃圾種類</h3><ul class="rows" id="setTrash"></ul></div>
+  <div class="card">
+    <h3>資料</h3>
+    <p class="desc" id="setMode" style="margin-top:0"></p>
+    <div class="row mt" id="localTools">
+      <button class="btn" id="backupBtn" type="button">備份資料</button>
+      <button class="btn" id="restorePasteBtn" type="button">還原備份</button>
+    </div>
+    <p class="desc" id="backupInfo"></p>
+    <div id="importTools" class="mt" hidden>
+      <p class="desc" style="margin-top:0">之前用手機單機版登記的紀錄，可以在這裡一次匯進來：在單機版按「複製備份」，再貼到下面。</p>
+      <button class="btn" id="importPasteBtn" type="button">匯入單機版的紀錄</button>
+    </div>
+    <div id="restoreBox" class="mt" hidden>
+      <textarea id="restorePaste" rows="5" placeholder="把「複製備份」得到的整段文字貼在這裡（電腦也可以把備份檔拖曳到這裡）"></textarea>
+      <div class="row mt" style="align-items:center">
+        <button class="btn" id="restoreGo" type="button">開始還原</button>
+        <label class="filelink" id="restoreFileLink">或選擇備份檔<input type="file" id="restoreFile" accept="application/json,.json,.txt"></label>
+      </div>
+    </div>
+  </div>
+  <div class="card">
+    <h3>掃區對照表 <small>換學期、班級或掃區有調整時更新</small></h3>
+    <p class="desc" id="zoneInfo" style="margin-top:0"></p>
+    <div class="row mt">
+      <button class="btn" id="zoneExport" type="button">下載目前的表</button>
+      <button class="btn" id="zonePasteBtn" type="button">匯入新的表</button>
+    </div>
+    <div id="zonePasteBox" class="mt" hidden>
+      <textarea id="zonePaste" rows="6" placeholder="從 Excel 或 Google 試算表選取整張表（含第一列標題）複製後貼在這裡；電腦也可以把 CSV 檔拖曳到這裡"></textarea>
+      <label class="filelink mt">或選擇檔案（CSV）<input type="file" id="zoneFile" accept=".csv,.tsv,.txt,text/csv,text/plain"></label>
+    </div>
+    <div id="zonePreview" class="sub" hidden>
+      <div id="zoneSummary" style="font-size:14px"></div>
+      <label class="f mt">學期名稱（會記在之後的每筆登記上）<input type="text" id="zoneTerm" placeholder="115-2"></label>
+      <div class="row"><button class="btn primary" id="zoneApply" type="button">確認更新</button><button class="btn ghost" id="zoneCancel" type="button">取消</button></div>
+    </div>
+    <button class="btn mt" id="reloadZones" type="button" hidden>重新讀取試算表的掃區表</button>
+    <p class="desc">表格欄位：部別、班級、掃區名稱（必填），廣播簡稱、類型、說明、自訂位置（可空白，系統會自動判斷）。更新後，以前的登記紀錄不受影響。</p>
+  </div>
+  <div class="card" style="padding:10px 12px"><p class="desc" id="versionInfo" style="margin:0"></p></div>
+</section>
+</main>
+
+<div class="addbar" id="addbar">
+  <div class="addbar-in">
+    <p class="repeat" id="repeatWarn" hidden></p>
+    <p class="preview" id="preview"></p>
+    <p class="err" id="err" role="alert"></p>
+    <button class="btn primary wide" id="addBtn" type="button">加入這筆</button>
+  </div>
+</div>
+
+<nav class="tabs" aria-label="功能">
+  <button type="button" data-tab="reg" aria-current="page"><svg viewBox="0 0 24 24"><path d="M9 5h-2a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-12a2 2 0 0 0-2-2h-2"/><rect x="9" y="3" width="6" height="4" rx="1"/><path d="M9 14l2 2 4-4"/></svg>登記</button>
+  <button type="button" data-tab="msg"><svg viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="13" rx="2"/><path d="M8 21h8M12 17v4M7 9h10M7 12h6"/></svg>廣播訊息</button>
+  <button type="button" data-tab="stats"><svg viewBox="0 0 24 24"><path d="M4 20h16M7 16v-5M12 16v-9M17 16v-3"/></svg>紀錄統計</button>
+  <button type="button" data-tab="warn"><svg viewBox="0 0 24 24"><path d="M14 3v4a1 1 0 0 0 1 1h4"/><path d="M17 21h-10a2 2 0 0 1-2-2v-14a2 2 0 0 1 2-2h7l5 5v11a2 2 0 0 1-2 2z"/><path d="M12 11v3M12 17h.01"/></svg>勸導單<span class="nbadge" id="noticeBadge" hidden></span></button>
+  <button type="button" data-tab="set"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5v.2a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1h-.2a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3h0a1.7 1.7 0 0 0 1-1.5v-.2a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8v0a1.7 1.7 0 0 0 1.5 1h.2a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg>設定</button>
+</nav>
+<div class="toast" id="toast" role="status" aria-live="polite"></div>
+
+<script>window.APP_FLAGS = {hosted: true};</script>
+<script>window.ZONES_DEFAULT = {"term":"","rows":[]};</script>
+<script>window.MAP_DEFAULT = null;</script>
+<script>window.APP_VERSION = "2026-12-09 17:10";</script>
+<script>
+'use strict';
+/* ===== 扣分與班級排序（網頁與 Google 試算表後端共用同一份程式；build.py 會把這段放進兩邊） ===== */
+var HS_ORDER = '忠孝仁愛信義和平真善律美體';
+var GRADE_NO = {'一':1,'二':2,'三':3};
+function md(s){var p=String(s).split('-');return (+p[1])+'/'+(+p[2])}
+var ORDER = {}, DEPT_LIST = [], SUFFIX = [];
+/* 排序：數字班照數字；「一和」這類照年級，再照班名在表上第一次出現的順序；其他照表格順序 */
+function clsKey(dept,c){
+  if(/^\d+$/.test(c))return +c;
+  if(GRADE_NO[c[0]]&&c.length>1){var s=c.slice(1),i=SUFFIX.indexOf(s);if(i<0){i=HS_ORDER.indexOf(s);i=i<0?999:500+i}return 100000+GRADE_NO[c[0]]*1000+i}
+  var k=dept+'|'+c;return 1000000+(k in ORDER?ORDER[k]:99999);
+}
+function deptKey(d){var i=DEPT_LIST.indexOf(d);return i<0?99:i}
+/* 依掃區對照表的順序建立班級排序（表上的每一列要有 dept、cls） */
+function setClassOrder(zones){
+  ORDER={};DEPT_LIST=[];SUFFIX=[];
+  (zones||[]).forEach(function(z,i){
+    var k=z.dept+'|'+z.cls;if(!(k in ORDER))ORDER[k]=i;
+    if(DEPT_LIST.indexOf(z.dept)<0)DEPT_LIST.push(z.dept);
+    if(GRADE_NO[z.cls[0]]&&z.cls.length>1&&SUFFIX.indexOf(z.cls.slice(1))<0)SUFFIX.push(z.cls.slice(1));
+  });
+}
+function issueKeys(r){
+  var ks=(r.issues||[]).filter(function(k){return k!=='other'});
+  (r.custom||[]).forEach(function(t){if(ks.indexOf('c:'+t)<0)ks.push('c:'+t)});
+  if(r.note&&ks.indexOf('c:'+r.note)<0)ks.push('c:'+r.note);
+  return ks;
+}
+var RULE_DEFAULTS={per:1,unit:'record',notice:3,mode:'replace'};
+function normRules(r){r=Object.assign({},RULE_DEFAULTS,r||{});
+  r.per=Math.max(0,Math.min(20,Math.round(+r.per)));if(isNaN(r.per))r.per=RULE_DEFAULTS.per;
+  r.notice=Math.max(0,Math.min(50,Math.round(+r.notice)));if(isNaN(r.notice))r.notice=RULE_DEFAULTS.notice;
+  if(r.unit!=='issue')r.unit='record';if(r.mode!=='add')r.mode='replace';return r}
+function recPoints(r,R){return R.unit==='issue'?Math.max(1,issueKeys(r).length)*R.per:R.per}
+function needsPrefix(short,loc){
+  if(!loc) return true;
+  if(loc.indexOf(short)>=0) return false;   /* 位置已經包含簡稱（例如「前半部分看台區」），不用再加 */
+  if(short.indexOf('廁所')===0 && /廁/.test(loc)) return false;
+  return true;
+}
+/* 扣分明細：每筆缺失一列；開勸導單的那一次改扣（或另外加扣）勸導單的分數 */
+function ledgerOf(recs,notices,R,from,to){
+  var byRec={},ids={},out=[];recs.forEach(function(r){ids[r.id]=1});
+  (notices||[]).forEach(function(n){if(n.recordId)(byRec[n.recordId]=byRec[n.recordId]||[]).push(n)});
+  recs.forEach(function(r,ix){
+    var ns=byRec[r.id]||[],base={date:r.date,slot:r.slot||'',dept:r.dept,cls:r.cls,term:r.term||'',ts:r.ts||0,ix:ix};
+    if(ns.length&&R.mode==='replace')out.push(Object.assign({},base,{kind:'notice',text:recordText(r)+'（開勸導單：'+ns.map(function(n){return n.label}).join('、')+'）',pts:R.notice*ns.length,notices:ns.length}));
+    else out.push(Object.assign({},base,{kind:'rec',text:recordText(r),pts:recPoints(r,R),notices:0}));
+  });
+  (notices||[]).forEach(function(n){
+    var d=R.mode==='add'?n.date:(n.recordDate||n.date);
+    if(d<from||d>to)return;
+    if(R.mode==='replace'&&n.recordId&&ids[n.recordId])return;   /* 已經併在那一筆缺失裡 */
+    out.push({date:d,dept:n.dept,cls:n.cls,term:n.term||'',ts:n.ts||0,ix:1e9,kind:'notice',text:'勸導單：'+n.zone+' '+n.label+'（'+(n.dates||[]).length+' 次）',pts:R.notice,notices:1,extra:true});
+  });
+  return out.sort(function(a,b){return a.date<b.date?1:a.date>b.date?-1:((b.ts||0)-(a.ts||0))||(b.ix-a.ix)});
+}
+/* 扣分總表：所有班級 × 有扣分的日期（recordText 由網頁／後端各自提供） */
+function scoreMatrix(ledger,zones){
+  var m={},days={},list=[];
+  function row(dept,cls){var k=dept+'|'+cls;if(!m[k]){m[k]={dept:dept,cls:cls,cells:{},total:0,recs:0,notices:0};list.push(m[k])}return m[k]}
+  (zones||[]).forEach(function(z){if(z.dept&&z.cls)row(z.dept,z.cls)});
+  (ledger||[]).forEach(function(e){var x=row(e.dept,e.cls);x.cells[e.date]=(x.cells[e.date]||0)+e.pts;x.total+=e.pts;
+    x.notices+=e.notices||0;if(!e.extra)x.recs++;days[e.date]=(days[e.date]||0)+e.pts});
+  var dates=Object.keys(days).sort();
+  list.sort(function(a,b){return deptKey(a.dept)-deptKey(b.dept)||clsKey(a.dept,a.cls)-clsKey(b.dept,b.cls)||(a.dept+a.cls<b.dept+b.cls?-1:1)});
+  return {dates:dates,rows:list,dayTotals:dates.map(function(d){return days[d]}),total:list.reduce(function(s,x){return s+x.total},0)};
+}
+function colName(n){var s='';while(n>0){var r=(n-1)%26;s=String.fromCharCode(65+r)+s;n=Math.floor((n-1)/26)}return s}
+/* 轉成表格：第一列標題，每班一列，最後一列合計。扣分以負數表示（−1、−3），沒有扣分的格子留白。
+   formulas=true 時合計欄、合計列改用 SUM 公式（試算表裡手動改數字也會跟著加總） */
+function matrixTable(M,formulas){
+  var nd=M.dates.length,last=colName(2+nd),n=M.rows.length;
+  var head=['部別','班級'].concat(M.dates.map(md)).concat(['合計']);
+  var body=M.rows.map(function(x,i){
+    var r=i+2,cells=M.dates.map(function(d){return d in x.cells?-x.cells[d]:''});
+    var tot=formulas?(nd?'=SUM(C'+r+':'+colName(2+nd)+r+')':0):-x.total;
+    return [x.dept,/^\d+$/.test(x.cls)?x.cls+'班':x.cls].concat(cells).concat([tot]);
+  });
+  var foot=['合計',''].concat(M.dates.map(function(d,j){var c=colName(3+j);return formulas?(n?'=SUM('+c+'2:'+c+(n+1)+')':0):-M.dayTotals[j]}))
+    .concat([formulas?(n?'=SUM('+colName(3+nd)+'2:'+colName(3+nd)+(n+1)+')':0):-M.total]);
+  return [head].concat(body).concat([foot]);
+}
+/* ===== 共用段落結束 ===== */
+/* ---------- 常數 ---------- */
+var CN_NUM = '〇一二三四五六七八九';
+var TYPE_NAMES = {toilet:'廁所',stair:'樓梯',yard:'庭院',hall:'走廊',office:'處室',sink:'洗手台',pantry:'茶水間',elevator:'電梯前',gym:'行健館',other:'其他'};
+var TYPE_CODES = {}; Object.keys(TYPE_NAMES).forEach(function(k){TYPE_CODES[TYPE_NAMES[k]]=k;TYPE_CODES[k]=k});
+var ISSUES = [['trash','人為垃圾'],['leaf','落葉累積過多'],['bin','垃圾桶已滿'],['dust','邊角積灰'],['food','食物殘渣']];
+var ISSUE_LABEL = {}; ISSUES.forEach(function(x){ISSUE_LABEL[x[0]]=x[1]}); ISSUE_LABEL.other = '其他';
+var TRASH = ['鐵鋁罐','寶特瓶','塑膠吸管','塑膠','紙類','衛生紙','利樂包'];
+var LOCS = {
+  toilet:['男廁','女廁','洗手台','垃圾桶','地面','走廊'], stair:['邊角','扶手','平台','轉角'],
+  yard:['草皮','水溝','花圃','磁磚區','柏油路','草木區'], hall:['走廊','地面','洗手台','飲水機','公佈欄','窗台'],
+  office:['室內','走廊','門口','窗台','洗手台'], sink:['水槽','檯面','下方','地面'], pantry:['飲水機','桌椅','洗手台','地面'],
+  elevator:['地面','玻璃門外','電梯門'], gym:['看台','舞台','羽球場','走道','出入口'], other:['室內','室外','分類區']
+};
+var FLAGS = window.APP_FLAGS || {};   /* 單機版：{local:true,noDownload:true}；放在外部網址的版本：{hosted:true} */
+/* 放在外部網址（GitHub）的版本：以 POST 呼叫試算表程式，不經過 Google 登入。系統代碼來自 QR 碼網址的 ?s=，記在手機上 */
+var API_ID='';
+function parseSystem(t){t=String(t||'').trim();var m=t.match(/[?&]s=([A-Za-z0-9_-]{20,})/)||t.match(/\/s\/([A-Za-z0-9_-]{20,})/)||t.match(/^([A-Za-z0-9_-]{20,})$/);return m?m[1]:''}
+if(FLAGS.hosted){
+  try{API_ID=parseSystem(location.search)||JSON.parse(localStorage.getItem('cleanapp.api')||'""')||''}catch(e){}
+  if(API_ID){try{localStorage.setItem('cleanapp.api',JSON.stringify(API_ID))}catch(e){}}
+}
+function apiUrl(){return 'https://script.google.com/macros/s/'+API_ID+'/exec'}
+function gsFetch(fn,args){
+  var ctl=window.AbortController?new AbortController():null,timer=setTimeout(function(){if(ctl)ctl.abort()},45000);
+  return fetch(apiUrl(),{method:'POST',body:JSON.stringify({fn:fn,args:args}),headers:{'Content-Type':'text/plain;charset=utf-8'},credentials:'omit',cache:'no-store',redirect:'follow',signal:ctl?ctl.signal:undefined})
+    .then(function(r){if(!r.ok)throw new Error('連線失敗（'+r.status+'）');return r.text()},function(e){throw new Error(e&&e.name==='AbortError'?'連線逾時，請稍後再試':'無法連線到試算表程式，請確認網路')})
+    .then(function(t){clearTimeout(timer);var o;try{o=JSON.parse(t)}catch(e){throw new Error('試算表程式沒有回應正確的資料（可能尚未更新，或未開放「所有人」存取）')}
+      if(o&&o.__error)throw new Error(o.__error);return o?o.result:null},function(e){clearTimeout(timer);throw e});
+}
+var SCHOOL_NAME='';   /* 放在外部網址的版本不含校名，連上試算表程式後才取得 */
+var DEFAULTS = {who:'', header:'🧹衛保組🧹{日期}{時段}校園環境巡檢', empty:'各掃區整潔良好，請繼續保持。', phrases:[], trash:[], pin:'', repeatDays:14,
+  noticeTitle:(SCHOOL_NAME?SCHOOL_NAME+' ':'')+'外掃整潔區域勸導單', noticeEnd:'本勸導單通知班級，敬請導師督導。請儘速改善，謝謝。🙂🙂🙂'};
+
+/* ---------- 小工具 ---------- */
+var LS = {
+  get:function(k,d){try{var v=localStorage.getItem('cleanapp.'+k);return v==null?d:JSON.parse(v)}catch(e){return d}},
+  set:function(k,v){try{localStorage.setItem('cleanapp.'+k,JSON.stringify(v));return true}catch(e){return false}}
+};
+function $(id){return document.getElementById(id)}
+function pad(n){return String(n).padStart(2,'0')}
+function ymd(d){return d.getFullYear()+'-'+pad(d.getMonth()+1)+'-'+pad(d.getDate())}
+function uid(){return Date.now().toString(36)+Math.random().toString(36).slice(2,7)}
+function clean(t){return String(t||'').replace(/\s+/g,' ').trim().replace(/[。；;，,、.\s]+$/,'')}
+function splitItems(t){return String(t||'').split(/[、,，;；\s]+/).map(clean).filter(Boolean)}
+function clsLabel(dept,c){return /^\d+$/.test(c)?c+'班':c}
+function gradeLabel(dept,g){if(/^\d$/.test(g))return CN_NUM[+g]+'年級';if(/高中/.test(dept)&&'一二三'.indexOf(g)>=0)return '高'+g;return g+'年級'}
+
+/* ---------- 掃區對照表：匯入、檢查、匯出 ---------- */
+function guessType(n){
+  if(/廁所/.test(n))return 'toilet';if(/^樓梯/.test(n))return 'stair';if(/庭院|空地|操場|花圃|草皮/.test(n))return 'yard';
+  if(/洗手台/.test(n))return 'sink';if(/茶水間/.test(n))return 'pantry';if(/電梯/.test(n))return 'elevator';
+  if(/行健館|體育館|羽球場|看台/.test(n))return 'gym';if(/走廊|中廊|連通道|穿堂|講台|講堂/.test(n))return 'hall';
+  if(/處|室|辦|館|中心|園/.test(n))return 'office';return 'other';
+}
+function guessShort(n,t){return {toilet:'廁所',stair:'樓梯',sink:'洗手台',pantry:'茶水間',elevator:'電梯前'}[t]||n}
+function normalizeZones(rows){
+  var out=[],errs=[];
+  (rows||[]).forEach(function(r,i){
+    var dept=clean(r.dept),cls=clean(r.cls).replace(/班$/,''),name=clean(r.name);
+    if(!dept&&!cls&&!name)return;
+    if(!dept||!cls||!name){errs.push('第 '+(i+2)+' 列缺少部別、班級或掃區名稱');return}
+    var type=TYPE_CODES[clean(r.type)]||guessType(name);
+    out.push({dept:dept,cls:cls,name:name,short:clean(r.short),type:type,desc:clean(r.desc)||name,locs:clean(r.locs)});
+  });
+  var by={};out.forEach(function(z){var k=z.dept+'|'+z.cls;(by[k]=by[k]||[]).push(z)});
+  Object.keys(by).forEach(function(k){var zs=by[k],names={};
+    zs.forEach(function(z){if(!z.short)z.short=guessShort(z.name,z.type)});
+    zs.forEach(function(z){if(zs.filter(function(x){return x.short===z.short}).length>1)z.short=z.name});
+    zs.forEach(function(z){if(names[z.name])errs.push(k.split('|')[1]+' 有兩個「'+z.name+'」');names[z.name]=1});
+  });
+  if(!out.length&&!errs.length)errs.push('表格裡沒有任何掃區');
+  return {zones:out,errors:errs};
+}
+function parseTable(text){
+  text=String(text||'').replace(/^﻿/,'');
+  var delim=text.indexOf('\t')>=0?'\t':',',rows=[],row=[],cell='',q=false;
+  for(var i=0;i<text.length;i++){var ch=text[i];
+    if(q){if(ch==='"'){if(text[i+1]==='"'){cell+='"';i++}else q=false}else cell+=ch;continue}
+    if(ch==='"'&&cell===''){q=true;continue}
+    if(ch===delim){row.push(cell);cell='';continue}
+    if(ch==='\n'||ch==='\r'){if(ch==='\r'&&text[i+1]==='\n')i++;row.push(cell);rows.push(row);row=[];cell='';continue}
+    cell+=ch;
+  }
+  if(cell!==''||row.length){row.push(cell);rows.push(row)}
+  rows=rows.filter(function(r){return r.some(function(c){return String(c).trim()})});
+  if(!rows.length)throw new Error('表格是空的');
+  var H={'部別':'dept','班級':'cls','掃區名稱':'name','掃區':'name','責任區':'name','廣播簡稱':'short','簡稱':'short','類型':'type','說明':'desc','自訂位置':'locs','位置':'locs'};
+  var head=rows[0].map(function(h){return H[clean(h)]||null});
+  if(head.indexOf('cls')<0||head.indexOf('name')<0)throw new Error('第一列要有「班級」和「掃區名稱」兩個欄位');
+  var hasDept=head.indexOf('dept')>=0;
+  return rows.slice(1).map(function(r){var o={};head.forEach(function(k,j){if(k)o[k]=r[j]||''});
+    if(!hasDept)o.dept=/^\d/.test(clean(o.cls))?'國中部':'高中部';return o});
+}
+function zoneRows(zs){
+  return [['部別','班級','掃區名稱','廣播簡稱','類型','說明','自訂位置']].concat(zs.map(function(z){
+    return [z.dept,z.cls,z.name,z.short,TYPE_NAMES[z.type]||z.type,z.desc,z.locs]}));
+}
+function el(tag,props,kids){var e=document.createElement(tag);if(props)Object.keys(props).forEach(function(k){
+  if(k==='text')e.textContent=props[k];else if(k==='cls')e.className=props[k];else if(k.slice(0,2)==='on')e.addEventListener(k.slice(2),props[k]);else e.setAttribute(k,props[k])});
+  (kids||[]).forEach(function(c){if(c!=null)e.appendChild(typeof c==='string'?document.createTextNode(c):c)});return e}
+
+/* ---------- 句子與訊息（純函式） ---------- */
+function phraseOf(p){
+  var out=[], is=p.issues||[];
+  if(is.indexOf('trash')>=0) out.push('有'+((p.trash&&p.trash.length)?p.trash.join('、'):'垃圾'));
+  if(is.indexOf('leaf')>=0) out.push('落葉累積過多');
+  if(is.indexOf('bin')>=0) out.push('垃圾桶已滿');
+  if(is.indexOf('dust')>=0) out.push(p.loc?'積灰':'邊角積灰');
+  if(is.indexOf('food')>=0) out.push('有食物殘渣');
+  (p.custom||[]).forEach(function(t){out.push(t)});
+  if(p.note) out.push(p.note);
+  return out.join('，');
+}
+/* ---------- 重複發生：同班級、同掃區、同問題，在 N 天內出現在不同的兩天以上 ---------- */
+function addDays(s,n){var p=String(s).split('-');return ymd(new Date(+p[0],+p[1]-1,+p[2]+n))}
+function keyLabel(k){return k.slice(0,2)==='c:'?k.slice(2):(ISSUE_LABEL[k]||k)}
+function repeatDays(){var n=+SET.repeatDays;return n>=1&&n<=366?Math.round(n):14}
+function windowLabel(){var n=repeatDays();return n===14?'兩週內':n===7?'一週內':n+' 天內'}
+/* ---------- 上午／下午 ---------- */
+function slotLabel(s){return s==='am'?'上午':s==='pm'?'下午':''}
+function nowSlot(){return new Date().getHours()<12?'am':'pm'}
+function occ(r){return r.date+slotLabel(r.slot)}   /* 一次巡檢（日期＋時段），例如 2026-11-26上午；舊紀錄沒有時段就只有日期 */
+function occLabel(k){var m=String(k).match(/^(\d{4}-\d{2}-\d{2})(.*)$/);return m?md(m[1])+m[2]:String(k)}
+function inSlot(r,s){return !s||s==='all'||!r.slot||r.slot===s}   /* 加入時段前的舊紀錄，上午、下午都看得到 */
+/* 同班級、同掃區、同問題在 N 天內發生的巡檢場次（上午、下午各算一次） */
+function datesFor(pool,dept,cls,zone,key,date,days){
+  var from=addDays(date,-days),set={};
+  pool.forEach(function(r){if(r.dept===dept&&r.cls===cls&&r.zone===zone&&r.date>=from&&r.date<=date&&issueKeys(r).indexOf(key)>=0)set[occ(r)]=1});
+  return Object.keys(set).sort();
+}
+/* 一筆紀錄（或還沒加入的草稿）的重複情形：[{key,label,dates}]，dates 含這筆的日期，至少兩天才算 */
+function repeatsOf(r,pool,days){
+  var out=[];
+  issueKeys(r).forEach(function(k){
+    var ds=datesFor(pool,r.dept,r.cls,r.zone,k,r.date,days),o=occ(r);
+    if(ds.indexOf(o)<0){ds.push(o);ds.sort()}
+    if(ds.length>=2)out.push({key:k,label:keyLabel(k),dates:ds});
+  });
+  return out;
+}
+/* 已開過勸導單的組合：記下開單時涵蓋到的最後日期，之後要重新累計 */
+function caseId(x,k){return x.dept+'|'+x.cls+'|'+x.zone+'|'+(k||x.key)}
+/* 一張勸導單可涵蓋同班的好幾件（掃區＋問題）：多件時「問題代碼」記成 掃區|代碼、掃區|代碼 */
+function noticeCases(n){var k=String(n.key||'');if(k.indexOf('|')<0)return [{zone:n.zone,key:k}];
+  return k.split('、').map(function(p){var i=p.lastIndexOf('|');return {zone:p.slice(0,i),key:p.slice(i+1)}})}
+function issuedUpTo(notices){var m={};(notices||[]).forEach(function(n){var d=(n.dates||[])[n.dates.length-1]||n.date;
+  noticeCases(n).forEach(function(c){var id=caseId({dept:n.dept,cls:n.cls,zone:c.zone},c.key);if(!m[id]||m[id]<d)m[id]=d})});return m}
+/* 截至 endDate 的 N 天內，所有重複發生的組合（傳入 notices 時，開過勸導單之前的發生不算） */
+function repeatGroups(pool,endDate,days,notices){
+  var from=addDays(endDate,-days),g={},up=issuedUpTo(notices);
+  pool.forEach(function(r){
+    if(r.date<from||r.date>endDate)return;
+    issueKeys(r).forEach(function(k){var id=caseId(r,k);
+      if(up[id]&&occ(r)<=up[id])return;
+      (g[id]=g[id]||{dept:r.dept,cls:r.cls,zone:r.zone,key:k,dates:{}}).dates[occ(r)]=1});
+  });
+  return Object.keys(g).map(function(id){var x=g[id];x.dates=Object.keys(x.dates).sort();x.label=keyLabel(x.key);return x})
+    .filter(function(x){return x.dates.length>=2})
+    .sort(function(a,b){return b.dates.length-a.dates.length||(a.dates[a.dates.length-1]<b.dates[b.dates.length-1]?1:a.dates[a.dates.length-1]>b.dates[b.dates.length-1]?-1:0)||deptKey(a.dept)-deptKey(b.dept)||clsKey(a.dept,a.cls)-clsKey(b.dept,b.cls)});
+}
+function repeatText(reps){
+  var top=reps.slice().sort(function(a,b){return b.dates.length-a.dates.length})[0];
+  return windowLabel()+'第 '+top.dates.length+' 次：'+reps.map(function(x){return x.label}).join('、');
+}
+/* ---------- 扣分 ---------- */
+var RULES=Object.assign({},RULE_DEFAULTS);
+function scoreByClass(ledger){
+  var m={};ledger.forEach(function(e){var k=e.dept+'|'+e.cls;var x=(m[k]=m[k]||{dept:e.dept,cls:e.cls,pts:0,recs:0,notices:0,rows:[]});
+    x.pts+=e.pts;x.notices+=e.notices||0;if(!e.extra)x.recs++;x.rows.push(e)});
+  return Object.keys(m).map(function(k){return m[k]}).sort(function(a,b){return b.pts-a.pts||deptKey(a.dept)-deptKey(b.dept)||clsKey(a.dept,a.cls)-clsKey(b.dept,b.cls)});
+}
+function fmtPts(n){return n?'−'+n:'0'}
+function refreshPhrase(r){if(r&&Array.isArray(r.issues)){var p=phraseOf(r);if(p)r.phrase=p}return r}
+function recordText(r){return (needsPrefix(r.short,r.loc)?r.short:'')+(r.loc||'')+r.phrase}
+function buildMessage(recs,dateStr,header,emptyText,slot){
+  var head=String(header||'').split('{日期}').join(md(dateStr)).split('{時段}').join(slotLabel(slot));
+  if(!recs.length) return head+'\n'+(emptyText||'');
+  var lines=[head],depts=[];
+  recs.forEach(function(r){if(depts.indexOf(r.dept)<0)depts.push(r.dept)});
+  depts.sort(function(a,b){return deptKey(a)-deptKey(b)});
+  depts.forEach(function(dept){
+    var rs=recs.filter(function(r){return r.dept===dept}).slice().sort(function(a,b){return (a.ts||0)-(b.ts||0)});
+    if(!rs.length) return;
+    lines.push('【'+dept+'】');
+    var classes=[];rs.forEach(function(r){if(classes.indexOf(r.cls)<0)classes.push(r.cls)});
+    classes.sort(function(a,b){return clsKey(dept,a)-clsKey(dept,b)});
+    classes.forEach(function(c){
+      var zones=[];
+      rs.filter(function(r){return r.cls===c}).forEach(function(r){
+        var z=zones.filter(function(x){return x.short===r.short})[0];
+        if(!z){z={short:r.short,parts:[]};zones.push(z)}
+        var seg=(r.loc||'')+r.phrase;
+        if(!z.parts.some(function(x){return x.seg===seg})) z.parts.push({seg:seg,loc:r.loc||''});
+      });
+      var segs=zones.map(function(z){return z.parts.map(function(p,i){return (i===0&&needsPrefix(z.short,p.loc)?z.short:'')+p.seg}).join('，')});
+      lines.push(clsLabel(dept,c)+'：'+segs.join('；')+'。');
+    });
+  });
+  return lines.join('\n');
+}
+
+/* ---------- 資料儲存：本機／Google 試算表／Claude 雲端 ---------- */
+function gs(fn){var args=[].slice.call(arguments,1);
+  if(FLAGS.hosted)return gsFetch(fn,[SET.pin].concat(args)).then(function(r){if(r&&r.error)throw new Error(r.error);if(SCORE_CHANGES[fn])scheduleScoreRefresh();return r});
+  return new Promise(function(res,rej){
+  google.script.run.withSuccessHandler(function(r){ if(r&&r.error) rej(new Error(r.error)); else {if(SCORE_CHANGES[fn])scheduleScoreRefresh();res(r)} }).withFailureHandler(rej)[fn].apply(null,[SET.pin].concat(args))})}
+/* 資料有變動時，等操作告一段落（8 秒沒有新的變動）再請試算表重算扣分總表；不會拖慢登記 */
+var SCORE_CHANGES={apiAdd:1,apiDelete:1,apiAddNotice:1,apiDeleteNotice:1,apiSaveRules:1,apiSaveZones:1,apiSeedZones:1},scoreTimer=null;
+function refreshScoresNow(){if(scoreTimer){clearTimeout(scoreTimer);scoreTimer=null}gs('apiRefreshScores').catch(function(){})}
+function scheduleScoreRefresh(){if(scoreTimer)clearTimeout(scoreTimer);scoreTimer=setTimeout(refreshScoresNow,8000)}
+document.addEventListener('visibilitychange',function(){if(document.visibilityState==='hidden'&&scoreTimer)refreshScoresNow()});
+function withTimeout(p,ms){return Promise.race([p,new Promise(function(r){setTimeout(function(){r(null)},ms)})])}
+var Store = {
+  mode:'local', db:null, pending:[], lastErr:'',
+  init: async function(){
+    if(FLAGS.local){this.mode='local';return}
+    if(FLAGS.hosted){this.mode=API_ID?'sheets':'connect';this.pending=LS.get('pending',[]);return}
+    if(window.google&&google.script&&google.script.run){this.mode='sheets';this.pending=LS.get('pending',[]);return}
+    if(window.claude&&typeof window.claude.use==='function'){
+      try{var db=await withTimeout(window.claude.use('db'),10000);if(db){this.db=db;this.mode='claude';return}}catch(e){}
+    }
+    this.mode='local';
+  },
+  zones: async function(){
+    var def=window.ZONES_DEFAULT;
+    if(this.mode==='sheets'&&FLAGS.hosted){
+      /* 外部網址的版本沒有內建的表：讀到就記在手機上，離線時用上次的 */
+      try{var hz=await gs('apiGetZones');if(hz&&hz.rows&&hz.rows.length){LS.set('zonesCache',hz);return hz}}
+      catch(e){var hc=LS.get('zonesCache',null);if(hc&&hc.rows&&hc.rows.length&&!/密碼/.test(e.message))return Object.assign({},hc,{cached:true});throw e}
+      throw new Error('試算表的掃區對照表沒有資料');
+    }
+    if(this.mode==='sheets'){
+      var z=await gs('apiGetZones');
+      if(z&&z.rows&&z.rows.length)return z;
+      /* 新版試算表程式會自己補上掃區表；舊版才需要網頁送內建表過去，送完再讀一次確認 */
+      try{await gs('apiSeedZones',def);z=await gs('apiGetZones')}catch(e){}
+      if(z&&z.rows&&z.rows.length)return z;
+      return Object.assign({},def,{fallback:true});
+    }
+    if(this.mode==='claude'){
+      var d=await this.db.doc('config/zones').get();
+      return d.exists&&d.data().rows&&d.data().rows.length?d.data():def;
+    }
+    var l=LS.get('zones',null);
+    return l&&l.rows&&l.rows.length?l:def;
+  },
+  listNotices: async function(){
+    if(this.mode==='sheets')return await gs('apiListNotices');
+    if(this.mode==='claude'){var s=await this.db.collection('notices').get();return s.docs.map(function(d){var o=Object.assign({},d.data());o.id=d.id;return o})}
+    return LS.get('notices',[]);
+  },
+  addNotice: async function(n){
+    if(this.mode==='sheets'){await gs('apiAddNotice',n);return}
+    if(this.mode==='claude'){await this.db.collection('notices').doc(n.id).set(n);return}
+    var a=LS.get('notices',[]);a.push(n);if(!LS.set('notices',a))throw new Error('手機儲存空間不足');
+  },
+  removeNotice: async function(id){
+    if(this.mode==='sheets'){await gs('apiDeleteNotice',id);return}
+    if(this.mode==='claude'){await this.db.collection('notices').doc(id).delete();return}
+    LS.set('notices',LS.get('notices',[]).filter(function(n){return n.id!==id}));
+  },
+  getRules: async function(){
+    if(this.mode==='sheets')return await gs('apiGetRules');
+    if(this.mode==='claude'){var d=await this.db.doc('config/rules').get();return d.exists?d.data():null}
+    return LS.get('rules',null);
+  },
+  getSettings: async function(){
+    if(this.mode==='sheets')return await gs('apiGetSettings');
+    if(this.mode==='claude'){var d=await this.db.doc('config/settings').get();return d.exists?d.data():null}
+    return null;
+  },
+  saveSettings: async function(o){
+    if(this.mode==='sheets'){await gs('apiSaveSettings',o);return}
+    if(this.mode==='claude'){await this.db.doc('config/settings').set(o);return}
+  },
+  saveRules: async function(r){
+    if(this.mode==='sheets'){await gs('apiSaveRules',r);return}
+    if(this.mode==='claude'){await this.db.doc('config/rules').set(r);return}
+    LS.set('rules',r);
+  },
+  saveZones: async function(data){
+    if(this.mode==='sheets'){await gs('apiSaveZones',data);return}
+    if(this.mode==='claude'){await this.db.doc('config/zones').set(data);return}
+    if(!LS.set('zones',data))throw new Error('手機儲存空間不足');
+  },
+  list: async function(from,to){
+    var inRange=function(r){return r.date>=from&&r.date<=to};
+    if(this.mode==='sheets'){
+      var rows=await gs('apiList',from,to);
+      rows.forEach(refreshPhrase);
+      var ids={};rows.forEach(function(r){ids[r.id]=1});
+      return rows.concat(this.pending.filter(function(r){return inRange(r)&&!ids[r.id]}));
+    }
+    if(this.mode==='claude'){
+      var snap=await this.db.collection('records').where('date','>=',from).get();
+      return snap.docs.map(function(d){var o=Object.assign({},d.data());o.id=d.id;return refreshPhrase(o)}).filter(inRange);
+    }
+    return LS.get('records',[]).filter(inRange).map(refreshPhrase);
+  },
+  add: async function(rec){
+    if(this.mode==='sheets'){
+      try{await gs('apiAdd',rec);this.lastErr='';this.flush();}
+      catch(e){ if(/密碼/.test(e.message)) throw e; this.pending.push(rec);LS.set('pending',this.pending);this.lastErr=e.message;}
+      return;
+    }
+    if(this.mode==='claude'){await this.db.collection('records').doc(rec.id).set(rec);return}
+    var all=LS.get('records',[]);all.push(rec);
+    if(!LS.set('records',all)) throw new Error('手機儲存空間不足，請先到設定備份資料');
+  },
+  remove: async function(id){
+    var p=this.pending.length;this.pending=this.pending.filter(function(r){return r.id!==id});
+    if(this.pending.length!==p){LS.set('pending',this.pending);return}
+    if(this.mode==='sheets'){await gs('apiDelete',id);return}
+    if(this.mode==='claude'){await this.db.collection('records').doc(id).delete();return}
+    LS.set('records',LS.get('records',[]).filter(function(r){return r.id!==id}));
+  },
+  flushing:false,
+  flush: async function(){
+    if(this.mode==='sheets'&&dirtyKeys().length)pushShared();   /* 上次沒存到試算表的共用設定 */
+    if(this.mode!=='sheets'||this.flushing||!this.pending.length) {renderSync();return}
+    this.flushing=true;
+    try{ while(this.pending.length){ await gs('apiAdd',this.pending[0]); this.pending.shift(); LS.set('pending',this.pending);} this.lastErr=''; }
+    catch(e){this.lastErr=e.message}
+    this.flushing=false; renderSync();
+  }
+};
+
+/* ---------- 狀態 ---------- */
+var SET = Object.assign({},DEFAULTS,LS.get('settings',{}));
+if(SET.header==='🧹衛保組🧹{日期}校園環境巡檢')SET.header=DEFAULTS.header;   /* 舊的預設標題補上時段 */
+if(SET.noticeTitle==='【衛保組勸導單】')SET.noticeTitle=DEFAULTS.noticeTitle;   /* 舊的預設勸導單文字改為學校範本 */
+if(SET.noticeEnd==='以上缺失已重複發生，請於下次打掃時間加強改善，並維持掃區整潔。')SET.noticeEnd=DEFAULTS.noticeEnd;
+function saveSet(){LS.set('settings',SET);syncUrlSettings();queueShared()}
+/* 全體共用的設定：廣播與勸導單文字、重複提醒天數、自訂常用語與垃圾種類。試算表模式存在試算表「設定」工作表，
+   每支手機一致；iPhone 重新整理或清除網頁資料後也會從試算表讀回。檢查人與存取密碼仍只存在各自的手機。 */
+var SHARED_KEYS=['header','empty','repeatDays','noticeTitle','noticeEnd','phrases','trash'],sharedTimer=null;
+function cp(v){return Array.isArray(v)?v.slice():v}
+function same(a,b){return JSON.stringify(a)===JSON.stringify(b)}
+function sharedOf(o){var r={};SHARED_KEYS.forEach(function(k){r[k]=cp(o[k])});return r}
+/* 最後一次和試算表一致的值；只把這支手機「改過的項目」送上去，免得用這支手機的舊值蓋掉別人改的設定 */
+var sharedBase=sharedOf(SET);
+function dirtyKeys(){var d=LS.get('setDirty',[]);return Array.isArray(d)?d:[]}
+function queueShared(){
+  if(Store.mode==='local')return;
+  var d=dirtyKeys();
+  SHARED_KEYS.forEach(function(k){if(!same(SET[k],sharedBase[k])&&d.indexOf(k)<0)d.push(k)});
+  if(!d.length)return;
+  LS.set('setDirty',d);clearTimeout(sharedTimer);sharedTimer=setTimeout(pushShared,700);
+}
+async function pushShared(){
+  if(Store.mode==='local'||pushShared.busy)return;
+  var d=dirtyKeys();if(!d.length)return;
+  pushShared.busy=true;
+  var o={};d.forEach(function(k){o[k]=cp(SET[k])});
+  try{
+    await Store.saveSettings(o);
+    d.forEach(function(k){sharedBase[k]=cp(o[k])});
+    var left=dirtyKeys().filter(function(k){return !same(SET[k],sharedBase[k])});
+    LS.set('setDirty',left);pushShared.warned=false;
+    if(left.length){clearTimeout(sharedTimer);sharedTimer=setTimeout(pushShared,700)}
+  }catch(e){if(!pushShared.warned){pushShared.warned=true;toast('設定暫時無法存到試算表，連線恢復後會自動再試')}}
+  pushShared.busy=false;
+}
+async function loadShared(){
+  if(Store.mode==='local')return false;
+  if(dirtyKeys().length)await pushShared();   /* 這支手機上次改了但沒存上去：先補送 */
+  var s=null;try{s=await Store.getSettings()}catch(e){return false}
+  if(!s||typeof s!=='object')return false;
+  var keep=dirtyKeys();   /* 仍然送不上去的項目，保留這支手機的值 */
+  SHARED_KEYS.forEach(function(k){
+    if(!(k in s)){sharedBase[k]=cp(DEFAULTS[k]);return}   /* 試算表還沒有這一項：這支手機若改過（例如舊版時的自訂內容），稍後送上去共用 */
+    var v;
+    if(Array.isArray(DEFAULTS[k]))v=Array.isArray(s[k])?s[k].slice():[];
+    else if(k==='repeatDays'){var n=+s[k];v=n>=1&&n<=366?Math.round(n):DEFAULTS[k]}
+    else v=String(s[k]||'')||DEFAULTS[k];
+    sharedBase[k]=cp(v);
+    if(keep.indexOf(k)<0)SET[k]=cp(v);
+  });
+  LS.set('settings',SET);
+  queueShared();
+  return true;
+}
+/* 主畫面捷徑：iPhone 從主畫面開啟時，關閉 App 後網頁存放的資料會被清除（Apps Script 的網頁位於跨網域框架中，
+   WebKit 不保存這類資料）。因此把檢查人與存取密碼記在網址參數 k：先填好再「加入主畫面」，主畫面圖示的網址就帶著這兩項，
+   每次開啟時讀回。 */
+var STORAGE_TRANSIENT=false,lastK=null;
+function encK(o){try{return btoa(unescape(encodeURIComponent(JSON.stringify(o)))).replace(/\+/g,'-').replace(/\//g,'_').replace(/=+$/,'')}catch(e){return ''}}
+function decK(k){if(!k)return null;try{k=String(k).replace(/-/g,'+').replace(/_/g,'/');while(k.length%4)k+='=';return JSON.parse(decodeURIComponent(escape(atob(k))))}catch(e){return null}}
+function urlApi(){
+  if(FLAGS.hosted)return {url:{getLocation:function(cb){var p={};new URLSearchParams(location.search).forEach(function(v,k){p[k]=v});cb({parameter:p})}},
+    history:{replace:function(st,params){var q=new URLSearchParams();if(API_ID)q.set('s',API_ID);if(params&&params.k)q.set('k',params.k);try{history.replaceState(null,'',location.pathname+'?'+q.toString()+location.hash)}catch(e){}}}};
+  return window.google&&google.script&&google.script.url&&google.script.history?google.script:null;
+}
+function syncUrlSettings(){
+  var g=urlApi();if(!g||Store.mode!=='sheets')return;
+  var k=(SET.who||SET.pin)?encK({w:SET.who||'',p:SET.pin||''}):'';if(k===lastK)return;lastK=k;
+  try{g.history.replace(null,k?{k:k}:{},'')}catch(e){}
+}
+function readUrlSettings(){
+  var g=urlApi();if(!g)return Promise.resolve();
+  return new Promise(function(res){
+    var done=false,t=setTimeout(function(){if(!done){done=true;res()}},1500);
+    function fin(){if(!done){done=true;clearTimeout(t);res()}}
+    try{g.url.getLocation(function(loc){
+      if(done)return;
+      lastK=(loc&&loc.parameter&&loc.parameter.k)||'';   /* 目前網址上的參數：相同時不必再改網址 */
+      var o=decK(lastK);
+      if(o){
+        if(!LS.get('settings',null)&&!FLAGS.hosted)STORAGE_TRANSIENT=true;   /* 帶著捷徑參數開啟，但本機沒有任何設定：資料在上次關閉時被清除 */
+        var got=[];
+        if(!SET.who&&o.w){SET.who=String(o.w);got.push('檢查人「'+SET.who+'」')}
+        if(!SET.pin&&o.p){SET.pin=String(o.p);got.push('存取密碼')}
+        if(got.length){LS.set('settings',SET);toast('已從主畫面捷徑帶入'+got.join('與'))}
+      }
+      fin();
+    })}catch(e){fin()}
+  });
+}
+var ZONES=[], CLASSES={}, TERM='';
+var UI = LS.get('ui',{dept:'',grade:'',cls:null,zone:null,range:'week'});
+var S = {loc:null, issues:[], trash:[], custom:[]};
+var dayRecs=[], msgRecs=[], msgDay=[], winRecs=[], msgWin=[];
+var today=ymd(new Date());
+
+var ZONES_FALLBACK=false;   /* 試算表模式卻讀不到可用的掃區表，暫時用內建表時為 true（設定頁會顯示提醒） */
+function setZones(data){
+  var n=normalizeZones(data&&data.rows);
+  ZONES_FALLBACK=!!(data&&data.fallback);
+  if(!n.zones.length){n=normalizeZones(window.ZONES_DEFAULT.rows);data=window.ZONES_DEFAULT;ZONES_FALLBACK=true}
+  if(Store.mode!=='sheets')ZONES_FALLBACK=false;   /* 單機與頁面資料庫模式本來就以內建表為預設 */
+  ZONES=n.zones;TERM=clean(data.term)||'';
+  CLASSES={};setClassOrder(ZONES);
+  ZONES.forEach(function(z){
+    (CLASSES[z.dept]=CLASSES[z.dept]||{});(CLASSES[z.dept][z.cls]=CLASSES[z.dept][z.cls]||[]).push(z);
+  });
+  if(DEPT_LIST.indexOf(UI.dept)<0){UI.dept=DEPT_LIST[0];UI.grade='';}
+  var gs=gradesOf(UI.dept);
+  if(!gs.some(function(g){return g[0]===UI.grade}))UI.grade=gs.length?gs[0][0]:'';   /* 外部網址版在讀到掃區表前，班級是空的 */
+  if(UI.cls&&!(CLASSES[UI.dept]||{})[UI.cls]){UI.cls=null;UI.zone=null}
+  if(UI.cls&&!curZone())UI.zone=null;
+}
+function classesOf(dept,grade){
+  return Object.keys(CLASSES[dept]||{}).filter(function(c){return c[0]===grade}).sort(function(a,b){return clsKey(dept,a)-clsKey(dept,b)});
+}
+function gradesOf(dept){
+  var out=[];Object.keys(CLASSES[dept]||{}).sort(function(a,b){return clsKey(dept,a)-clsKey(dept,b)}).forEach(function(c){if(out.indexOf(c[0])<0)out.push(c[0])});
+  return out.map(function(g){return [g,gradeLabel(dept,g)]});
+}
+function curZone(){return (CLASSES[UI.dept]&&CLASSES[UI.dept][UI.cls]||[]).filter(function(z){return z.name===UI.zone})[0]||null}
+function saveUI(){LS.set('ui',UI)}
+
+/* ---------- 共用畫面 ---------- */
+function chips(box,items,isOn,onTap){
+  box.textContent='';
+  items.forEach(function(it){
+    var b=el('button',{type:'button',cls:'chip'+(it.extra?' '+it.extra:''),'aria-pressed':isOn(it.k)?'true':'false',onclick:function(){onTap(it.k)}},[it.label]);
+    if(it.badge) b.appendChild(el('span',{cls:'badge','aria-label':it.badge+' 筆',text:String(it.badge)}));
+    box.appendChild(b);
+  });
+}
+function seg(box,items,cur,onTap){
+  box.textContent='';
+  items.forEach(function(it){box.appendChild(el('button',{type:'button','aria-pressed':it[0]===cur?'true':'false',onclick:function(){onTap(it[0])}},[it[1]]))});
+}
+var toastTimer;
+function toast(t){var e=$('toast');e.textContent=t;e.classList.add('show');clearTimeout(toastTimer);toastTimer=setTimeout(function(){e.classList.remove('show')},2200)}
+function renderSync(){
+  var b=$('sync'),t=$('syncTxt');
+  if(Store.mode==='local'){b.dataset.s='local';t.textContent='存在本機'}
+  else if(Store.mode==='claude'){b.dataset.s='ok';t.textContent='已同步'}
+  else if(Store.pending.length){b.dataset.s=Store.lastErr?'err':'wait';t.textContent='待上傳 '+Store.pending.length+' 筆'+(STORAGE_TRANSIENT?'・請勿關閉':'')}
+  else{b.dataset.s='ok';t.textContent='已同步'}
+  $('who').textContent=SET.who||'';
+}
+
+/* ---------- 登記 ---------- */
+function renderReg(){
+  seg($('dept'),DEPT_LIST.map(function(d){return [d,d]}),UI.dept,function(d){if(UI.dept===d)return;UI.dept=d;UI.grade=gradesOf(d)[0][0];UI.cls=null;UI.zone=null;resetIssue();saveUI();renderReg()});
+  $('dept').hidden=DEPT_LIST.length<2;
+  seg($('grade'),gradesOf(UI.dept),UI.grade,function(g){UI.grade=g;saveUI();renderReg()});
+  seg($('regSlot'),[['am','上午'],['pm','下午']],UI.slot,function(v){if(UI.slot===v)return;UI.slot=v;UI.msgSlot=v;renderReg()});
+  var slotRecs=dayRecs.filter(function(r){return inSlot(r,UI.slot)});
+  var counts={};slotRecs.forEach(function(r){if(r.dept===UI.dept)counts[r.cls]=(counts[r.cls]||0)+1});
+  chips($('cls'),classesOf(UI.dept,UI.grade).map(function(c){return {k:c,label:clsLabel(UI.dept,c),badge:counts[c]||0}}),
+    function(k){return k===UI.cls},function(k){if(UI.cls!==k){UI.cls=k;UI.zone=null;S.loc=null;var zs=CLASSES[UI.dept][k];if(zs.length===1)UI.zone=zs[0].name;saveUI()}renderReg()});
+  var zs=UI.cls&&CLASSES[UI.dept][UI.cls]||[];
+  if(!zs.length) $('zone').innerHTML='<span class="empty">先選班級</span>';
+  else chips($('zone'),zs.map(function(z){return {k:z.name,label:z.name}}),function(k){return k===UI.zone},function(k){if(UI.zone!==k){UI.zone=k;S.loc=null;saveUI()}renderReg()});
+  var z=curZone();
+  $('zoneDesc').textContent=z?z.desc:'';
+  var locs=z?zoneLocs(z):[];
+  if(!z) $('loc').innerHTML='<span class="empty">先選掃區</span>';
+  else chips($('loc'),locs.map(function(l){return {k:l,label:l}}),function(k){return k===S.loc},function(k){S.loc=S.loc===k?null:k;if(S.loc)$('locOther').value='';renderReg()});
+  var items=ISSUES.map(function(x){return {k:x[0],label:x[1]}});
+  SET.phrases.forEach(function(p){items.push({k:'c:'+p,label:p})});
+  if(z){var rd=$('regDate').value||today,nd=repeatDays();items.forEach(function(it){it.badge=datesFor(winRecs,z.dept,z.cls,z.name,it.k,rd,nd).length})}
+  items.push({k:'other',label:'其他（自填）',extra:'add-other'});
+  chips($('iss'),items,function(k){return k.slice(0,2)==='c:'?S.custom.indexOf(k.slice(2))>=0:S.issues.indexOf(k)>=0},function(k){
+    if(k.slice(0,2)==='c:'){toggle(S.custom,k.slice(2))}else toggle(S.issues,k);
+    $('err').textContent='';renderReg();if(k==='other'&&S.issues.indexOf('other')>=0)$('issOther').focus()});
+  $('trashBox').hidden=S.issues.indexOf('trash')<0;
+  chips($('trash'),TRASH.concat(SET.trash).map(function(t){return {k:t,label:t}}),function(k){return S.trash.indexOf(k)>=0},function(k){toggle(S.trash,k);renderReg()});
+  $('issOther').hidden=S.issues.indexOf('other')<0;
+  $('regCount').textContent=slotLabel(UI.slot)+'已登記 '+slotRecs.length+' 筆'+(dayRecs.length>slotRecs.length?'（全天 '+dayRecs.length+' 筆）':'');
+  $('zoneTitle').textContent=UI.cls?'掃區：'+clsLabel(UI.dept,UI.cls):'掃區';
+  renderView();
+  renderPreview();
+}
+function zoneLocs(z){return z.locs?String(z.locs).split(/[,，、]/).map(clean).filter(Boolean):(LOCS[z.type]||[])}
+/* ---------- 平面圖 ---------- */
+var MAP=window.MAP_DEFAULT||null, mapRects=[], mapLbls=[], mapBuilt=false;
+function mapOn(){return !!MAP&&UI.view==='map'}
+function renderView(){
+  if(!MAP){$('viewSeg').hidden=true;$('mapStep').hidden=true;$('clsStep').hidden=false;return}
+  seg($('viewSeg'),[['list','清單'],['map','平面圖']],UI.view==='map'?'map':'list',function(v){if(UI.view===v)return;UI.view=v;saveUI();renderReg();if(v==='map')applyZoom()});
+  $('mapStep').hidden=!mapOn();$('clsStep').hidden=mapOn();
+  if(mapOn()){buildMap();renderMapState()}
+}
+function buildMap(){
+  if(mapBuilt)return;mapBuilt=true;
+  $('mapImg').src=MAP.img;
+  var svg=$('mapSvg'),NS='http://www.w3.org/2000/svg';
+  svg.setAttribute('viewBox','0 0 '+MAP.w+' '+MAP.h);
+  MAP.spots.forEach(function(sp,i){
+    var r=document.createElementNS(NS,'rect');
+    r.setAttribute('x',sp.x);r.setAttribute('y',sp.y);r.setAttribute('width',sp.w);r.setAttribute('height',sp.h);r.setAttribute('rx',2);
+    r.setAttribute('class','hs');r.setAttribute('tabindex','0');r.setAttribute('role','button');r.dataset.i=i;r.dataset.zones=sp.zones.join('|');r.dataset.loc=sp.loc||'';if(sp.detail)r.dataset.detail=sp.detail;
+    r.addEventListener('click',function(){tapSpot(i)});
+    r.addEventListener('keydown',function(e){if(e.key==='Enter'||e.key===' '){e.preventDefault();tapSpot(i)}});
+    svg.appendChild(r);mapRects.push(r);
+  });
+  /* 負責班級的標籤（放大後才顯示） */
+  var g=document.createElementNS(NS,'g');g.setAttribute('class','lbls');svg.appendChild(g);
+  MAP.spots.forEach(function(sp,i){
+    var zs=spotZones(sp),names=[];zs.forEach(function(z){var n=z.dept==='國中部'?z.cls:clsLabel(z.dept,z.cls);if(names.indexOf(n)<0)names.push(n)});
+    if(!names.length){mapLbls.push(null);return}
+    var t=names.length>3?names.slice(0,2).join('・')+'…':names.join('・');
+    var lg=document.createElementNS(NS,'g');lg.setAttribute('class','lbl');
+    /* 標籤騎在色塊的上框線，不壓到圖上原本的掃區名稱 */
+    var cw=function(c){return /[\x00-\x7f]/.test(c)?11:19},w=t.split('').reduce(function(a,c){return a+cw(c)},0)+10,x=sp.x+4,y=Math.max(0,sp.y-12);
+    var bg=document.createElementNS(NS,'rect');bg.setAttribute('x',x);bg.setAttribute('y',y);bg.setAttribute('width',w);bg.setAttribute('height',24);bg.setAttribute('rx',6);
+    var tx=document.createElementNS(NS,'text');tx.setAttribute('x',x+5);tx.setAttribute('y',y+19);tx.textContent=t;
+    lg.appendChild(bg);lg.appendChild(tx);g.appendChild(lg);mapLbls.push(lg);
+  });
+  var rb=$('mapRegions');rb.textContent='';
+  (MAP.regions||[]).forEach(function(rg,i){rb.appendChild(el('button',{type:'button',cls:'chip',onclick:function(){zoomToRect(rg);markRegion(i)}},[rg.name]))});
+  zoomToRect((MAP.regions||[])[0]||{x:0,y:0,w:MAP.w,h:MAP.h});markRegion(0);   /* 一打開先看全校 */
+}
+function markRegion(i){[].forEach.call($('mapRegions').children,function(b,j){b.setAttribute('aria-pressed',j===i?'true':'false')})}
+/* 放大到某個範圍（主圖座標），讓它剛好塞進畫面 */
+function zoomToRect(rc){
+  var wrap=$('mapWrap'),B=mapBase(),k=B/MAP.w,W=wrap.clientWidth||360,H=wrap.clientHeight||Math.round(innerHeight*0.6);
+  var s=Math.max(mapFit(),Math.min(2.5,Math.min((W-4)/(rc.w*k),(H-4)/(rc.h*k))));
+  $('mapInner').style.width=Math.round(B*s)+'px';LS.set('mapScale',s);markZoom(s);
+  wrap.scrollLeft=Math.max(0,(rc.x+rc.w/2)*k*s-W/2);wrap.scrollTop=Math.max(0,(rc.y+rc.h/2)*k*s-H/2);
+}
+function markZoom(s){$('mapInner').classList.toggle('zoomed',s>=0.55)}
+/* 選了某個班級／掃區：放大到它在圖上的位置並閃一下 */
+function focusZones(zs){
+  if(!MAP||!mapBuilt)return;
+  var hit=[];MAP.spots.forEach(function(sp,i){if(sp.zones.some(function(n){return zs.some(function(z){return z.name===n})}))hit.push(i)});
+  if(!hit.length)return false;
+  var x1=1e9,y1=1e9,x2=0,y2=0;hit.forEach(function(i){var sp=MAP.spots[i];x1=Math.min(x1,sp.x);y1=Math.min(y1,sp.y);x2=Math.max(x2,sp.x+sp.w);y2=Math.max(y2,sp.y+sp.h)});
+  var pad=120;zoomToRect({x:Math.max(0,x1-pad),y:Math.max(0,y1-pad),w:Math.min(MAP.w,x2-x1+pad*2),h:Math.min(MAP.h,y2-y1+pad*2)});markRegion(-1);
+  hit.forEach(function(i){var r=mapRects[i];r.classList.remove('flash');void r.getBoundingClientRect();r.classList.add('flash')});
+  return true;
+}
+function mapBase(){return MAP.base||MAP.w}   /* 縮放 100% 時的顯示寬度 */
+function mapFit(){var w=$('mapWrap').clientWidth;return w?Math.min(1,(w-2)/mapBase()):0.35}
+function applyZoom(){
+  if(!MAP)return;var s=+LS.get('mapScale',1)||1;s=Math.max(mapFit(),Math.min(2.5,s));
+  $('mapInner').style.width=Math.round(mapBase()*s)+'px';markZoom(s);
+}
+function zoomBy(f){var B=mapBase(),cur=($('mapInner').offsetWidth||B)/B,s=f==='fit'?mapFit():Math.max(mapFit(),Math.min(2.5,cur*f));
+  var wrap=$('mapWrap'),cx=(wrap.scrollLeft+wrap.clientWidth/2)/cur,cy=(wrap.scrollTop+wrap.clientHeight/2)/cur;
+  LS.set('mapScale',s);$('mapInner').style.width=Math.round(B*s)+'px';markZoom(s);
+  wrap.scrollLeft=cx*s-wrap.clientWidth/2;wrap.scrollTop=cy*s-wrap.clientHeight/2;markRegion(f==='fit'?0:-1);
+}
+function spotZones(sp){var out=[];sp.zones.forEach(function(n){ZONES.forEach(function(z){if(z.name===n)out.push(z)})});return out}
+function zoneRepeat(z){
+  var keys={};winRecs.forEach(function(r){if(r.dept===z.dept&&r.cls===z.cls&&r.zone===z.name)issueKeys(r).forEach(function(k){(keys[k]=keys[k]||{})[r.date]=1})});
+  return Object.keys(keys).some(function(k){return Object.keys(keys[k]).length>=2});
+}
+function renderMapState(){
+  MAP.spots.forEach(function(sp,i){
+    var zs=spotZones(sp),r=mapRects[i];if(!r)return;
+    var mine=!!UI.cls&&zs.some(function(z){return z.dept===UI.dept&&z.cls===UI.cls});
+    if(mapLbls[i])mapLbls[i].setAttribute('class','lbl'+(mine?' mine':''));
+    if(sp.detail){r.setAttribute('class','hs hs-detail'+(mine?' mine':''));r.setAttribute('aria-label',((MAP.details[sp.detail]||{}).title||'詳圖')+'（點開）');return}
+    var today=zs.some(function(z){return dayRecs.some(function(x){return x.dept===z.dept&&x.cls===z.cls&&x.zone===z.name&&inSlot(x,UI.slot)})});
+    var rep=zs.some(zoneRepeat);
+    var sel=zs.some(function(z){return z.dept===UI.dept&&z.cls===UI.cls&&z.name===UI.zone});
+    var t=zs.length?zs[0].type:'';t=t==='yard'||t==='toilet'||t==='stair'?t:(t?'other':'');
+    r.setAttribute('class','hs'+(t?' t-'+t:'')+(mine?' mine':'')+(today?' today':'')+(rep?' rep':'')+(sel?' sel':''));
+    r.setAttribute('aria-label',zs.length?zs.map(function(z){return clsLabel(z.dept,z.cls)+' '+z.name}).join('、'):(sp.zones.join('、')||'沒有分配掃區'));
+  });
+  renderDetailState();
+}
+/* 詳圖（例如操場）：點開後可以點庭院 N／O／P，中間是非掃區 */
+var detailKey=null,detailEls=[];
+function openDetail(key){
+  var d=MAP.details&&MAP.details[key];if(!d)return;
+  if(detailKey!==key){
+    detailKey=key;detailEls=[];
+    $('detailImg').src=d.img;$('detailTitle').textContent=d.title;$('detailNote').textContent=d.note||'';
+    var svg=$('detailSvg'),NS='http://www.w3.org/2000/svg';svg.textContent='';svg.setAttribute('viewBox','0 0 '+d.w+' '+d.h);
+    var pts=function(a){return a.map(function(p){return p[0]+','+p[1]}).join(' ')};
+    d.regions.forEach(function(rg){
+      var p=document.createElementNS(NS,'polygon');p.setAttribute('points',pts(rg.pts));p.setAttribute('class','hs');
+      p.setAttribute('tabindex','0');p.setAttribute('role','button');p.dataset.zones=rg.zones.join('|');
+      var go=function(){var zs=spotZones(rg);if(!zs.length){toast('「'+rg.zones[0]+'」這學期沒有分配班級');return}pickZone(zs[0],rg.loc||'')};
+      p.addEventListener('click',go);p.addEventListener('keydown',function(e){if(e.key==='Enter'||e.key===' '){e.preventDefault();go()}});
+      svg.appendChild(p);detailEls.push({el:p,rg:rg});
+    });
+    (d.blocked||[]).forEach(function(b){
+      var p=document.createElementNS(NS,'polygon');p.setAttribute('points',pts(b.pts));p.setAttribute('class','blk');p.dataset.blocked='1';
+      p.addEventListener('click',function(){toast(b.msg)});svg.appendChild(p);
+    });
+  }
+  $('detailBox').hidden=false;$('mapWrap').hidden=true;$('zoomRow').hidden=true;$('mapPick').hidden=true;$('mapRegions').hidden=true;$('mapHint').hidden=true;
+  renderDetailState();
+}
+function closeDetail(){$('detailBox').hidden=true;$('mapWrap').hidden=false;$('zoomRow').hidden=false;$('mapRegions').hidden=false;$('mapHint').hidden=false}
+function renderDetailState(){
+  if($('detailBox').hidden)return;
+  detailEls.forEach(function(x){
+    var zs=spotZones(x.rg);
+    var today=zs.some(function(z){return dayRecs.some(function(r){return r.dept===z.dept&&r.cls===z.cls&&r.zone===z.name&&inSlot(r,UI.slot)})});
+    var sel=zs.some(function(z){return z.dept===UI.dept&&z.cls===UI.cls&&z.name===UI.zone});
+    var t=zs.length?zs[0].type:'';t=t==='yard'||t==='toilet'||t==='stair'?t:(t?'other':'');
+    x.el.setAttribute('class','hs'+(t?' t-'+t:'')+(today?' today':'')+(zs.some(zoneRepeat)?' rep':'')+(sel?' sel':''));
+    x.el.setAttribute('aria-label',zs.length?zs.map(function(z){return clsLabel(z.dept,z.cls)+' '+z.name}).join('、'):x.rg.zones.join('、'));
+  });
+}
+function tapSpot(i){
+  var sp=MAP.spots[i],zs=spotZones(sp),box=$('mapPick');box.hidden=true;box.textContent='';
+  if(sp.detail){openDetail(sp.detail);return}
+  if(!zs.length){toast(sp.zones.length?'「'+sp.zones[0]+'」這學期沒有分配班級':'這一塊沒有分配掃區');return}
+  if(zs.length===1){pickZone(zs[0],sp.loc);return}
+  box.appendChild(el('p',{cls:'sub-title',text:'這一塊有 '+zs.length+' 個掃區，選一個：'}));
+  var row=el('div',{cls:'chips'});
+  zs.forEach(function(z){row.appendChild(el('button',{type:'button',cls:'chip',onclick:function(){box.hidden=true;pickZone(z,sp.loc)}},[clsLabel(z.dept,z.cls)+'｜'+z.name]))});
+  box.appendChild(row);box.hidden=false;
+}
+/* 捲到某個區塊。頂端的標題列固定不動，若直接讓瀏覽器捲到區塊頂端，區塊標題（例如「掃區：一和」）
+   會落在標題列底下看不見；這裡扣掉標題列的高度，置中時也扣掉底部的「加入這筆」與分頁列。 */
+function scrollToEl(node,where){
+  if(!node||!node.getBoundingClientRect)return;
+  var hd=document.querySelector('.top'),top=hd?Math.max(0,hd.getBoundingClientRect().bottom):0,bottom=innerHeight;
+  var ab=$('addbar');if(ab&&!ab.hidden&&ab.offsetParent!==null)bottom=Math.min(bottom,ab.getBoundingClientRect().top);
+  var tb=document.querySelector('.tabs');if(tb)bottom=Math.min(bottom,tb.getBoundingClientRect().top);
+  var r=node.getBoundingClientRect(),gap=8,y=scrollY+r.top-top-gap;
+  if(where==='center'&&r.height<bottom-top-gap*2)y=scrollY+r.top-top-(bottom-top-r.height)/2;
+  var smooth=!(window.matchMedia&&matchMedia('(prefers-reduced-motion: reduce)').matches);
+  try{window.scrollTo({top:Math.max(0,Math.round(y)),behavior:smooth?'smooth':'auto'})}catch(e){window.scrollTo(0,Math.max(0,Math.round(y)))}
+}
+function pickZone(z,loc){
+  UI.dept=z.dept;UI.grade=z.cls[0];UI.cls=z.cls;UI.zone=z.name;saveUI();resetIssue();
+  if(loc&&zoneLocs(z).indexOf(loc)>=0)S.loc=loc;
+  $('err').textContent='';renderReg();
+  scrollToEl($('zoneTitle').parentNode);
+}
+function toggle(arr,v){var i=arr.indexOf(v);if(i>=0)arr.splice(i,1);else arr.push(v)}
+function resetIssue(){S.loc=null;S.issues=[];S.trash=[];S.custom=[];['locOther','trashOther','issOther'].forEach(function(i){$(i).value=''})}
+function draft(){
+  var z=curZone();if(!z)return null;
+  var loc=clean($('locOther').value)||S.loc||'';
+  var trash=S.trash.slice();
+  if(S.issues.indexOf('trash')>=0) splitItems($('trashOther').value).forEach(function(t){if(trash.indexOf(t)<0)trash.push(t)});
+  var note=S.issues.indexOf('other')>=0?clean($('issOther').value):'';
+  var issues=S.issues.filter(function(k){return k!=='other'});
+  if(note) issues.push('other');
+  var r={id:uid(),date:$('regDate').value||today,slot:UI.slot||nowSlot(),dept:z.dept,cls:z.cls,zone:z.name,short:z.short,loc:loc,
+    issues:issues,trash:S.issues.indexOf('trash')>=0?trash:[],custom:S.custom.slice(),note:note,inspector:SET.who||'',term:TERM,ts:Date.now()};
+  r.phrase=phraseOf(r);r.text=recordText(r);
+  return r;
+}
+function renderPreview(){
+  var p=$('preview');p.textContent='';
+  var r=draft(),w=$('repeatWarn'),reps=r&&r.phrase?repeatsOf(r,winRecs,repeatDays()):[];
+  w.hidden=!reps.length;
+  if(reps.length)w.textContent='⚠ '+repeatText(reps)+'（之前：'+reps.map(function(x){return x.dates.filter(function(d){return d!==occ(r)}).map(occLabel).join('、')}).filter(function(v,i,a){return a.indexOf(v)===i}).join('；')+'）';
+  if(!r){p.textContent=UI.cls?'選一個掃區':'選班級和掃區後，這裡會顯示要加入的句子';return}
+  if(!r.phrase){p.appendChild(el('span',{text:clsLabel(r.dept,r.cls)+'｜'+r.zone+'：選待加強重點'}));return}
+  p.appendChild(el('span',{text:clsLabel(r.dept,r.cls)+'｜'}));p.appendChild(el('b',{text:recordText(r)}));
+}
+async function addRecord(){
+  var e=$('err');e.textContent='';
+  if(!UI.cls){e.textContent='請先選班級';return}
+  var r=draft();
+  if(!r){e.textContent='請選掃區';return}
+  if(S.issues.indexOf('other')>=0&&!r.note){e.textContent='選了「其他」，請填寫內容';$('issOther').focus();return}
+  if(!r.phrase){e.textContent='請至少選一個待加強重點';return}
+  var btn=$('addBtn');btn.disabled=true;
+  try{
+    var reps=repeatsOf(r,winRecs,repeatDays());
+    await Store.add(r);
+    dayRecs.push(r);winRecs.push(r);refreshBadgeFrom(winRecs,$('regDate').value||today);
+    if(dayLoading)loadDay();   /* 當天紀錄還在讀取中：讀完再算一次筆數 */
+    if(r.note){SET.phrases=[r.note].concat(SET.phrases.filter(function(x){return x!==r.note})).slice(0,40)}
+    r.trash.forEach(function(t){if(TRASH.indexOf(t)<0&&SET.trash.indexOf(t)<0)SET.trash.push(t)});
+    saveSet();
+    toast('已加入：'+clsLabel(r.dept,r.cls)+' '+recordText(r)+(reps.length?'　⚠ '+repeatText(reps):''));renderBackupWarn();
+    resetIssue();renderReg();renderSync();
+    if(mapOn())scrollToEl($('mapStep'));
+  }catch(err){e.textContent='沒有存成功：'+(err.message||err)}
+  finally{btn.disabled=false}
+}
+function doSearch(){
+  var q=clean($('search').value).replace(/\s/g,''),box=$('searchResults');box.textContent='';
+  if(!q)return;
+  var hits=ZONES.filter(function(z){return (z.name+z.desc+z.cls+clsLabel(z.dept,z.cls)).replace(/\s/g,'').indexOf(q)>=0}).slice(0,8);
+  if(!hits.length){box.appendChild(el('div',{cls:'empty',text:'找不到「'+q+'」'}));return}
+  hits.forEach(function(z){
+    box.appendChild(el('button',{type:'button',onclick:function(){
+      UI.dept=z.dept;UI.grade=z.cls[0];UI.cls=z.cls;UI.zone=z.name;saveUI();resetIssue();$('search').value='';box.textContent='';renderReg();
+      if(mapOn()&&focusZones([z])){scrollToEl($('mapStep'));return}
+      scrollToEl($('zone'),'center');
+    }},[z.name+' → '+clsLabel(z.dept,z.cls),el('small',{text:z.desc})]));
+  });
+}
+
+/* ---------- 廣播訊息 ---------- */
+var msgSeq=0;
+async function loadMsg(){
+  var d=$('msgDate').value||today,my=++msgSeq,rs;
+  $('msgCount').textContent='讀取中…';
+  try{rs=await Store.list(addDays(d,-repeatDays()),d)}catch(e){if(my===msgSeq)toast('讀取失敗：'+e.message);rs=[]}
+  if(my!==msgSeq)return;   /* 已經換了日期，丟掉舊的回應 */
+  msgWin=rs;msgDay=rs.filter(function(r){return r.date===d});msgRecs=msgDay.filter(function(r){return inSlot(r,UI.msgSlot)});renderMsg();
+}
+function renderMsg(){
+  var d=$('msgDate').value||today;
+  seg($('msgSlot'),[['am','上午'],['pm','下午'],['all','全天']],UI.msgSlot,function(v){UI.msgSlot=v;msgRecs=msgDay.filter(function(r){return inSlot(r,v)});renderMsg()});
+  $('msgListTitle').textContent='這天'+(UI.msgSlot==='all'?'':slotLabel(UI.msgSlot))+'的登記';
+  var text=buildMessage(msgRecs,d,SET.header,SET.empty,UI.msgSlot);
+  var pre=$('msgOut');pre.textContent='';
+  text.split('\n').forEach(function(line,i){
+    if(i)pre.appendChild(document.createTextNode('\n'));
+    if(/^【.+】$/.test(line))pre.appendChild(el('span',{cls:'dept',text:line}));else pre.appendChild(document.createTextNode(line));
+  });
+  $('msgCount').textContent=msgRecs.length+' 筆'+(msgDay.length>msgRecs.length?'（全天 '+msgDay.length+' 筆）':'');
+  var ul=$('msgList');ul.textContent='';
+  if(!msgRecs.length){ul.appendChild(el('li',{cls:'empty',text:UI.msgSlot==='all'?'這天還沒有登記':'這天'+slotLabel(UI.msgSlot)+'還沒有登記'}));return}
+  msgRecs.slice().sort(function(a,b){return a.dept===b.dept?clsKey(a.dept,a.cls)-clsKey(b.dept,b.cls)||(a.ts-b.ts):deptKey(a.dept)-deptKey(b.dept)}).forEach(function(r){
+    var del=el('button',{type:'button',cls:'btn ghost danger','aria-label':'刪除這筆'},['刪除']);
+    var armed=false;
+    del.addEventListener('click',async function(){
+      if(!armed){armed=true;del.textContent='確定刪除';setTimeout(function(){armed=false;del.textContent='刪除'},3000);return}
+      del.disabled=true;
+      try{await Store.remove(r.id);msgRecs=msgRecs.filter(function(x){return x.id!==r.id});msgDay=msgDay.filter(function(x){return x.id!==r.id});msgWin=msgWin.filter(function(x){return x.id!==r.id});dayRecs=dayRecs.filter(function(x){return x.id!==r.id});winRecs=winRecs.filter(function(x){return x.id!==r.id});refreshBadgeFrom(msgWin,$('msgDate').value||today);renderMsg();renderReg();renderSync();toast('已刪除')}
+      catch(e){toast('刪除失敗：'+e.message);del.disabled=false}
+    });
+    var reps=repeatsOf(r,msgWin,repeatDays());
+    ul.appendChild(el('li',null,[el('div',{cls:'txt'},[UI.msgSlot==='all'&&r.slot?el('span',{cls:'slot-tag',text:slotLabel(r.slot)}):null,clsLabel(r.dept,r.cls)+'｜'+recordText(r),el('small',{text:r.zone+(r.inspector?'・'+r.inspector:'')}),reps.length?el('span',{cls:'tag',text:repeatText(reps)}):null]),del]));
+  });
+}
+async function copyMsg(){
+  var text=buildMessage(msgRecs,$('msgDate').value||today,SET.header,SET.empty,UI.msgSlot),ok=await copyText(text);
+  if(ok)toast('已複製，可以貼到無聲廣播後台');
+  else{var r=document.createRange();r.selectNodeContents($('msgOut'));var s=getSelection();s.removeAllRanges();s.addRange(r);toast('已選取文字，請長按複製')}
+}
+
+/* ---------- 紀錄統計 ---------- */
+var RANGES=[['week','本週'],['month','本月'],['term','本學期'],['all','全部'],['custom','自訂']];
+function rangeDates(){
+  var now=new Date(),t=ymd(now),from=t;
+  if(UI.range==='week'){var d=new Date(now);var w=(d.getDay()+6)%7;d.setDate(d.getDate()-w);from=ymd(d)}
+  else if(UI.range==='month'){from=t.slice(0,8)+'01'}
+  else if(UI.range==='d30'){var d2=new Date(now);d2.setDate(d2.getDate()-29);from=ymd(d2)}
+  else if(UI.range==='all'||UI.range==='term'){from='2000-01-01';t='9999-12-31'}
+  else{from=$('from').value||t;t=$('to').value||t}
+  return [from,t];
+}
+var statRecs=[],statSeq=0,statRange=['2000-01-01','9999-12-31'],openScore=null;
+async function loadStats(){
+  seg($('range'),RANGES,UI.range,function(k){UI.range=k;saveUI();loadStats()});
+  $('customRange').hidden=UI.range!=='custom';
+  today=ymd(new Date());
+  var rd=rangeDates(),my=++statSeq,rs;
+  try{rs=await Store.list(rd[0],rd[1])}catch(e){if(my===statSeq)toast('讀取失敗：'+e.message);rs=[]}
+  if(my!==statSeq)return;
+  if(UI.range==='term')rs=rs.filter(function(r){return (r.term||'')===TERM});
+  await loadNoticeList();
+  if(my!==statSeq)return;
+  statRecs=rs;statRange=rd;renderStats();
+}
+/* ---------- 勸導單 ---------- */
+var noticePool=[],noticeSeq=0,NOTICES=[];
+async function loadNoticeList(){try{NOTICES=(await Store.listNotices())||[]}catch(e){toast('讀不到勸導單紀錄：'+e.message)}}
+async function loadNotices(){
+  today=ymd(new Date());
+  var my=++noticeSeq,rs;
+  $('noticeIntro').textContent='讀取中…';
+  try{rs=await Store.list(addDays(today,-repeatDays()),today);await loadNoticeList()}catch(e){if(my===noticeSeq)toast('讀取失敗：'+e.message);rs=rs||[]}
+  if(my!==noticeSeq)return;
+  noticePool=rs;renderNotices();
+}
+function noticeGroups(){return repeatGroups(noticePool,today,repeatDays(),NOTICES)}
+/* 依學校範本：同一班級的重複情形合併為一張勸導單（一張扣一次分） */
+function noticeSheets(gs){
+  var by={},list=[];
+  gs.forEach(function(g){var k=g.dept+'|'+g.cls;if(!by[k]){by[k]={dept:g.dept,cls:g.cls,cases:[]};list.push(by[k])}by[k].cases.push(g)});
+  list.forEach(function(x){var ds={},order=(CLASSES[x.dept]&&CLASSES[x.dept][x.cls]||[]).map(function(z){return z.name});
+    x.cases.forEach(function(g){g.dates.forEach(function(d){ds[d]=1})});x.dates=Object.keys(ds).sort();
+    x.zones=[];x.cases.forEach(function(g){if(x.zones.indexOf(g.zone)<0)x.zones.push(g.zone)});
+    x.zones.sort(function(a,b){var i=order.indexOf(a),j=order.indexOf(b);return (i<0?999:i)-(j<0?999:j)});
+    x.labels=[];x.cases.forEach(function(g){if(x.labels.indexOf(g.label)<0)x.labels.push(g.label)});
+  });
+  return list.sort(function(a,b){return deptKey(a.dept)-deptKey(b.dept)||clsKey(a.dept,a.cls)-clsKey(b.dept,b.cls)});
+}
+function triggerRecord(g){
+  var c=noticePool.filter(function(r){return r.dept===g.dept&&r.cls===g.cls&&r.zone===g.zone&&occ(r)===g.dates[g.dates.length-1]&&issueKeys(r).indexOf(g.key)>=0});
+  return c.map(function(r,i){return [r,i]}).sort(function(a,b){return ((b[0].ts||0)-(a[0].ts||0))||(b[1]-a[1])}).map(function(x){return x[0]})[0]||null;
+}
+async function issueNotice(x,text){
+  var tr=null;
+  x.cases.forEach(function(g){var t=triggerRecord(g);if(t&&(!tr||occ(t)>occ(tr)||(occ(t)===occ(tr)&&(t.ts||0)>(tr.ts||0))))tr=t});
+  var n={id:uid(),date:today,term:TERM,dept:x.dept,cls:x.cls,zone:x.zones.join('、'),label:x.labels.join('、'),
+    key:x.cases.length===1?x.cases[0].key:x.cases.map(function(g){return g.zone+'|'+g.key}).join('、'),dates:x.dates.slice(),
+    recordId:tr?tr.id:'',recordDate:tr?tr.date:x.dates[x.dates.length-1].slice(0,10),inspector:SET.who||'',ts:Date.now(),text:text};
+  await Store.addNotice(n);NOTICES.push(n);
+}
+function zoneScope(dept,cls,zone){
+  var z=(CLASSES[dept]&&CLASSES[dept][cls]||[]).filter(function(x){return x.name===zone})[0];
+  if(!z||!z.desc||z.desc===zone)return '';
+  var m=z.desc.match(/[（(](.+)[）)]\s*$/);return m?'（'+m[1]+'）':'';
+}
+function rocDate(d){var m=String(d).match(/^(\d{4})-(\d{2})-(\d{2})/);return m?String(+m[1]-1911)+m[2]+m[3]:String(d)}
+function formalCls(c){c=String(c);if(/班$/.test(c))return c;if(/^\d+$/.test(c))return c+'班';var m=c.match(/^([一二三四五六])(.+)$/);return m?m[1]+'年'+m[2]+'班':c+'班'}
+function joinZones(zs){var last='';return zs.map(function(z){var m=z.match(/^(\D+?)([A-Z]\d*|\d+)$/);if(m&&m[1]===last)return m[2];last=m?m[1]:'';return z}).join('、')}
+/* 勸導單內容：班級、檢查日期（民國年）、上午／下午、區域、髒亂情形（逐條） */
+function sheetData(x){
+  var area=x.zones.length===1?x.zones[0]+zoneScope(x.dept,x.cls,x.zones[0]):joinZones(x.zones);
+  var recs=noticePool.filter(function(r){return r.dept===x.dept&&r.cls===x.cls&&x.cases.some(function(g){return r.zone===g.zone&&g.dates.indexOf(occ(r))>=0&&issueKeys(r).indexOf(g.key)>=0})})
+    .sort(function(a,b){return occ(a)<occ(b)?-1:occ(a)>occ(b)?1:(a.ts||0)-(b.ts||0)});
+  var items=[];recs.forEach(function(r){var t=recordText(r).replace(/[。；，、\s]+$/,'')+'。';if(items.indexOf(t)<0)items.push(t)});
+  var days=[],am=false,pm=false;
+  x.dates.forEach(function(o){var d=rocDate(o);if(days.indexOf(d)<0)days.push(d);if(/上午$/.test(o))am=true;if(/下午$/.test(o))pm=true});
+  return {title:SET.noticeTitle||DEFAULTS.noticeTitle,cls:formalCls(x.cls),dates:days,am:am,pm:pm,area:area,items:items,end:SET.noticeEnd||DEFAULTS.noticeEnd};
+}
+function sheetText(d){
+  return [d.title,'班級：'+d.cls+'　檢查日期：'+d.dates.join('、'),'檢查時間：'+(d.am?'■':'□')+'上午打掃時間 '+(d.pm?'■':'□')+'下午打掃時間 □其他：',
+    '區域說明：'+d.area,'髒亂情形說明：'].concat(d.items.map(function(t,i){return (i+1)+'、'+t}),[d.end]).join('\n');
+}
+function noticeText(x){return sheetText(sheetData(x))}
+/* 已開立的勸導單只存文字：讀回結構，供輸出 Word（讀不出來時照原文逐行輸出） */
+function parseSheetText(t){
+  var L=String(t||'').split('\n'),i=0;while(i<L.length&&!/^班級：/.test(L[i]))i++;
+  var m=L[i]&&L[i].match(/^班級：(.*?)　檢查日期：(.*)$/),tm=L[i+1]&&L[i+1].match(/^檢查時間：(.)上午打掃時間 (.)下午打掃時間/),a=L[i+2]&&L[i+2].match(/^區域說明：(.*)$/);
+  if(!i||!m||!tm||!a||L[i+3]!=='髒亂情形說明：')return null;
+  var items=[],j=i+4;for(;j<L.length&&/^\d+、/.test(L[j]);j++)items.push(L[j].replace(/^\d+、/,''));
+  return {title:L.slice(0,i).join(' '),cls:m[1],dates:m[2]?m[2].split('、'):[],am:tm[1]==='■',pm:tm[2]==='■',area:a[1],items:items,end:L.slice(j).join(' ')};
+}
+/* ---------- Word 檔（.docx）：依學校勸導單範本的版面，於瀏覽器內產生，不需網路 ---------- */
+var CRC_T=null;
+function crc32(b){if(!CRC_T){CRC_T=[];for(var n=0;n<256;n++){var c=n;for(var k=0;k<8;k++)c=c&1?0xEDB88320^(c>>>1):c>>>1;CRC_T[n]=c>>>0}}
+  var c=0xFFFFFFFF;for(var i=0;i<b.length;i++)c=CRC_T[(c^b[i])&255]^(c>>>8);return (c^0xFFFFFFFF)>>>0}
+function zipStore(files){
+  var enc=new TextEncoder(),parts=[],central=[],off=0,DT=((2026-1980)<<9)|(1<<5)|1;
+  files.forEach(function(f){var name=enc.encode(f[0]),data=typeof f[1]==='string'?enc.encode(f[1]):f[1],crc=crc32(data);
+    var h=new DataView(new ArrayBuffer(30));h.setUint32(0,0x04034b50,true);h.setUint16(4,20,true);h.setUint16(6,0x0800,true);h.setUint16(12,DT,true);
+    h.setUint32(14,crc,true);h.setUint32(18,data.length,true);h.setUint32(22,data.length,true);h.setUint16(26,name.length,true);
+    parts.push(new Uint8Array(h.buffer),name,data);
+    var c=new DataView(new ArrayBuffer(46));c.setUint32(0,0x02014b50,true);c.setUint16(4,20,true);c.setUint16(6,20,true);c.setUint16(8,0x0800,true);c.setUint16(14,DT,true);
+    c.setUint32(16,crc,true);c.setUint32(20,data.length,true);c.setUint32(24,data.length,true);c.setUint16(28,name.length,true);c.setUint32(42,off,true);
+    central.push(new Uint8Array(c.buffer),name);off+=30+name.length+data.length});
+  var size=central.reduce(function(s,a){return s+a.length},0),e=new DataView(new ArrayBuffer(22));
+  e.setUint32(0,0x06054b50,true);e.setUint16(8,files.length,true);e.setUint16(10,files.length,true);e.setUint32(12,size,true);e.setUint32(16,off,true);
+  var all=parts.concat(central,[new Uint8Array(e.buffer)]),out=new Uint8Array(all.reduce(function(s,a){return s+a.length},0)),p=0;
+  all.forEach(function(a){out.set(a,p);p+=a.length});return out;
+}
+function noticeDocx(list){   /* list：sheetData 的結果，或讀不出結構的純文字 */
+  function xe(t){return String(t).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;')}
+  var KAI='<w:rFonts w:ascii="標楷體" w:eastAsia="標楷體" w:hAnsi="標楷體"/>',EMO='<w:rFonts w:ascii="Segoe UI Emoji" w:eastAsia="標楷體" w:hAnsi="Segoe UI Emoji" w:cs="Segoe UI Emoji"/>';
+  function run(t,o){o=o||{};return '<w:r><w:rPr>'+(o.emoji?EMO:KAI)+(o.b?'<w:b/>':'')+'<w:sz w:val="'+(o.sz||28)+'"/>'+(o.shd?'<w:shd w:val="pct15" w:color="auto" w:fill="FFFFFF"/>':'')+'</w:rPr><w:t xml:space="preserve">'+xe(t)+'</w:t></w:r>'}
+  function runs(t,o){return String(t).split(/(\p{Extended_Pictographic}+)/u).filter(Boolean).map(function(x){return run(x,Object.assign({},o,{emoji:/\p{Extended_Pictographic}/u.test(x)}))}).join('')}
+  function para(body,o){o=o||{};return '<w:p><w:pPr>'+(o.keep?'<w:keepNext/>':'')+(o.border?'<w:pBdr><w:bottom w:val="single" w:sz="6" w:space="1" w:color="auto"/></w:pBdr>':'')+'<w:snapToGrid w:val="0"/>'
+    +(o.ind?'<w:ind w:left="'+o.ind+'" w:hanging="'+o.ind+'"/>':'')+(o.jc?'<w:jc w:val="'+o.jc+'"/>':'')+'</w:pPr>'+(body||'')+'</w:p>'}
+  function cell(w,body,shade){return '<w:tc><w:tcPr><w:tcW w:w="'+w+'" w:type="dxa"/>'+(shade?'<w:shd w:val="clear" w:color="auto" w:fill="F2F2F2"/>':'')+'</w:tcPr>'+body+'</w:tc>'}
+  var W1=4972,W2=5484,B='<w:top w:val="single" w:sz="4" w:space="0" w:color="auto"/><w:left w:val="single" w:sz="4" w:space="0" w:color="auto"/><w:bottom w:val="single" w:sz="4" w:space="0" w:color="auto"/><w:right w:val="single" w:sz="4" w:space="0" w:color="auto"/><w:insideH w:val="single" w:sz="4" w:space="0" w:color="auto"/><w:insideV w:val="single" w:sz="4" w:space="0" w:color="auto"/>';
+  var body=list.map(function(d){
+    if(typeof d==='string')return String(d).split('\n').map(function(l){return para(runs(l),{keep:true})}).join('')+para('',{border:true})+para('');
+    var sp=d.title.indexOf(' '),title=sp>0?run(d.title.slice(0,sp+1),{sz:32})+run(d.title.slice(sp+1),{sz:32,b:true}):run(d.title,{sz:32,b:true});
+    var items=d.items.length?d.items.map(function(t,i){return para(run((i+1)+'、',{b:true})+run(t,{b:true}),{keep:true,ind:567})}).join(''):para('',{keep:true});
+    return para(title,{keep:true,jc:'center'})
+      +para(run('班級：'+d.cls+'　檢查日期：'+d.dates.join('、'),{b:true}),{keep:true})
+      +para(run('檢查時間：'+(d.am?'■':'□')+'上午打掃時間 '+(d.pm?'■':'□')+'下午打掃時間 □其他：',{b:true}),{keep:true})
+      +'<w:tbl><w:tblPr><w:tblW w:w="'+(W1+W2)+'" w:type="dxa"/><w:tblBorders>'+B+'</w:tblBorders><w:tblLayout w:type="fixed"/><w:tblLook w:val="04A0" w:firstRow="1" w:lastRow="0" w:firstColumn="1" w:lastColumn="0" w:noHBand="0" w:noVBand="1"/></w:tblPr>'
+      +'<w:tblGrid><w:gridCol w:w="'+W1+'"/><w:gridCol w:w="'+W2+'"/></w:tblGrid>'
+      +'<w:tr><w:trPr><w:cantSplit/></w:trPr>'+cell(W1,para(run('區域說明'),{keep:true,jc:'center'}),true)+cell(W2,para(run('髒亂情形說明'),{keep:true,jc:'center'}),true)+'</w:tr>'
+      +'<w:tr><w:trPr><w:cantSplit/></w:trPr>'+cell(W1,para(run(d.area,{b:true}),{keep:true}))+cell(W2,items)+'</w:tr></w:tbl>'
+      +para('',{keep:true})+para(runs(d.end,{shd:true}),{border:true})+para('');
+  }).join('');
+  var NS='xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"';
+  var doc='<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n<w:document '+NS+'><w:body>'+body
+    +'<w:sectPr><w:pgSz w:w="11906" w:h="16838"/><w:pgMar w:top="720" w:right="720" w:bottom="720" w:left="720" w:header="851" w:footer="992" w:gutter="0"/><w:cols w:space="425"/></w:sectPr></w:body></w:document>';
+  var styles='<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n<w:styles '+NS+'><w:docDefaults><w:rPrDefault><w:rPr>'+KAI+'<w:sz w:val="28"/><w:lang w:val="en-US" w:eastAsia="zh-TW"/></w:rPr></w:rPrDefault><w:pPrDefault><w:pPr/></w:pPrDefault></w:docDefaults>'
+    +'<w:style w:type="paragraph" w:default="1" w:styleId="Normal"><w:name w:val="Normal"/><w:qFormat/></w:style></w:styles>';
+  return zipStore([
+    ['[Content_Types].xml','<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/word/document.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.document.main+xml"/><Override PartName="/word/styles.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.styles+xml"/></Types>'],
+    ['_rels/.rels','<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="word/document.xml"/></Relationships>'],
+    ['word/_rels/document.xml.rels','<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/styles" Target="styles.xml"/></Relationships>'],
+    ['word/document.xml',doc],['word/styles.xml',styles]]);
+}
+function downloadNotices(list,name){
+  if(!list.length)return;
+  var ok=download(name,noticeDocx(list),'application/vnd.openxmlformats-officedocument.wordprocessingml.document');
+  toast(ok?'已下載 '+list.length+' 張勸導單（Word）':'下載失敗');
+}
+function noticeListText(xs){
+  var head='衛保組勸導單一覽（'+md(addDays(today,-repeatDays()))+'–'+md(today)+'，同班級、同掃區、同問題重複發生）';
+  return [head].concat(xs.map(function(x,i){return (i+1)+'. '+clsLabel(x.dept,x.cls)+'｜'+joinZones(x.zones)+'｜'+x.labels.join('、')+'｜'+x.dates.length+' 次（'+x.dates.map(occLabel).join('、')+'）'})).join('\n');
+}
+
+function setNoticeBadge(n){var b=$('noticeBadge');b.hidden=!n;b.textContent=n>99?'99+':String(n||'')}
+function armButton(btn,label,confirmLabel,run){
+  var armed=false;
+  btn.addEventListener('click',async function(){
+    if(!armed){armed=true;btn.textContent=confirmLabel;setTimeout(function(){if(armed){armed=false;btn.textContent=label}},3000);return}
+    armed=false;btn.disabled=true;
+    try{await run()}catch(e){toast('沒有成功：'+(e.message||e));btn.disabled=false;btn.textContent=label}
+  });
+}
+function issuedList(){return NOTICES.filter(function(n){return !TERM||!n.term||n.term===TERM}).sort(function(a,b){return a.date<b.date?1:a.date>b.date?-1:(b.ts||0)-(a.ts||0)})}
+function issuedDoc(n){return parseSheetText(n.text)||String(n.text||'')}
+function renderIssued(){
+  var box=$('issuedList');box.textContent='';
+  var list=issuedList(),todays=list.filter(function(n){return n.date===today});
+  $('issuedHint').textContent=list.length?(TERM?TERM+' 學期 ':'')+'共 '+list.length+' 張':'';
+  $('issuedActs').hidden=!todays.length;
+  $('issuedToday').textContent=(CAN_DOWNLOAD?'下載今天開立的勸導單（Word，':'複製今天開立的勸導單（')+todays.length+' 張）';
+  if(!list.length){box.appendChild(el('div',{cls:'card empty',text:'還沒有開立過勸導單。'}));return}
+  list.forEach(function(n){
+    var copy=el('button',{type:'button',cls:'btn'},['複製']);
+    copy.addEventListener('click',async function(){toast(await copyText(n.text||'')?'已複製':'複製失敗')});
+    var acts=[copy];
+    if(CAN_DOWNLOAD){var w=el('button',{type:'button',cls:'btn'},['下載 Word']);
+      w.addEventListener('click',function(){downloadNotices([issuedDoc(n)],'勸導單_'+formalCls(n.cls)+'_'+rocDate(n.date)+'.docx')});acts.push(w)}
+    var undo=el('button',{type:'button',cls:'btn ghost danger'},['取消開立']);
+    armButton(undo,'取消開立','確定取消？',async function(){await Store.removeNotice(n.id);NOTICES=NOTICES.filter(function(x){return x.id!==n.id});renderNotices();toast('已取消開立，扣分也一併取消')});
+    acts.push(undo);
+    box.appendChild(el('div',{cls:'notice issued'},[
+      el('div',{cls:'notice-head'},[el('b',{text:clsLabel(n.dept,n.cls)+'｜'+n.zone+'｜'+n.label}),el('span',{cls:'cnt',text:'開立 '+md(n.date)})]),
+      el('pre',{text:(n.dates||[]).map(occLabel).join('、')+'（'+(n.dates||[]).length+' 次）'+(n.inspector?'・'+n.inspector:'')}),
+      el('div',{cls:'acts'},acts)]));
+  });
+}
+function pendingSheets(){return noticeSheets(noticeGroups())}
+function renderNotices(){
+  renderIssued();
+  var xs=pendingSheets(),box=$('noticeList');box.textContent='';setNoticeBadge(xs.length);
+  $('noticeIntro').textContent='同班級、同掃區、同問題，在 '+md(addDays(today,-repeatDays()))+'–'+md(today)+' 出現兩天以上，就會列在這裡；同一班級的情形合併為一張勸導單（開過勸導單之後重新累計）。'+(xs.length?'共 '+xs.length+' 張待處理。':'');
+  $('copyNoticeList').hidden=!xs.length;
+  if(!xs.length){box.appendChild(el('div',{cls:'card empty',text:'目前沒有需要開勸導單的情形。'}));return}
+  xs.forEach(function(x){
+    var data=sheetData(x),text=sheetText(data);
+    var btn=el('button',{type:'button',cls:'btn'},['複製']);
+    btn.addEventListener('click',async function(){toast(await copyText(text)?'已複製 '+clsLabel(x.dept,x.cls)+' 的勸導單':'複製失敗，請長按文字複製')});
+    var lab='開立勸導單（扣 '+RULES.notice+' 分）',iss=el('button',{type:'button',cls:'btn issue'},[lab]);
+    armButton(iss,lab,'確定開立？再按一次',async function(){await issueNotice(x,text);renderNotices();toast('已開立 '+clsLabel(x.dept,x.cls)+' 的勸導單，扣 '+RULES.notice+' 分')});
+    var acts=[iss,btn];   /* 先開立再列印：Word 下載放在「已開立的勸導單」，確保都有記到扣分 */
+    box.appendChild(el('div',{cls:'notice'},[
+      el('div',{cls:'notice-head'},[el('b',{text:clsLabel(x.dept,x.cls)+'｜'+joinZones(x.zones)+'｜'+x.labels.join('、')}),el('span',{cls:'cnt',text:x.dates.length+' 次'})]),
+      el('pre',{text:text}),el('div',{cls:'acts'},acts)]));
+  });
+}
+function refreshBadgeFrom(pool,endDate){if(endDate===ymd(new Date()))setNoticeBadge(noticeSheets(repeatGroups(pool,endDate,repeatDays(),NOTICES)).length)}
+function bars(ul,list,max,sub){
+  ul.textContent='';
+  if(!list.length){ul.appendChild(el('li',{cls:'empty',text:'這段期間沒有資料'}));return}
+  list.forEach(function(x){
+    var bar=el('div',{cls:'bar'},[el('i',{style:'width:'+Math.round(x[1]/max*100)+'%'})]);
+    var li=el('li',null,[el('span',{cls:'lbl',text:x[0]}),bar,el('span',{cls:'n',text:String(x[1])})]);
+    if(sub&&x[2])li.appendChild(el('small',{text:x[2]}));
+    ul.appendChild(li);
+  });
+}
+function statNotices(){return UI.range==='term'?NOTICES.filter(function(n){return (n.term||'')===TERM}):NOTICES}
+function renderScores(){
+  var L=ledgerOf(statRecs,statNotices(),RULES,statRange[0],statRange[1]),S=scoreByClass(L),ul=$('scoreList');ul.textContent='';
+  var tot=0,nn=0;L.forEach(function(e){tot+=e.pts;nn+=e.notices||0});
+  $('sTotal').textContent=fmtPts(tot);$('sNotices').textContent=nn;
+  var topIss={};   /* 各班最常見的問題（原「各班被登記次數」併到這裡） */
+  statRecs.forEach(function(r){var k=r.dept+'|'+r.cls,o=topIss[k]=topIss[k]||{};
+    (r.issues||[]).filter(function(i){return i!=='other'}).map(function(i){return ISSUE_LABEL[i]||i}).concat(((r.custom&&r.custom.length)||r.note)?['其他']:[]).forEach(function(l){o[l]=(o[l]||0)+1})});
+  $('ruleHint').textContent='缺失 '+RULES.per+' 分、開勸導單那次 '+RULES.notice+' 分'+(RULES.mode==='add'?'（另外加扣）':'');
+  $('scoreSheetHint').hidden=Store.mode!=='sheets';
+  if(!S.length){ul.appendChild(el('li',{cls:'empty',text:'這段期間沒有扣分'}));return}
+  S.forEach(function(x){
+    var k=x.dept+'|'+x.cls;
+    var btn=el('button',{type:'button',cls:'score-row','aria-expanded':openScore===k?'true':'false'},[
+      el('span',null,[clsLabel(x.dept,x.cls),el('small',{text:'缺失 '+x.recs+' 筆'+(x.notices?'、勸導單 '+x.notices+' 張':'')+(function(o){var t=Object.keys(o||{}).sort(function(a,b){return o[b]-o[a]}).slice(0,2);return t.length?'｜常見：'+t.map(function(l){return l+' '+o[l]}).join('、'):''})(topIss[k])})]),
+      el('span',{cls:'pts',text:fmtPts(x.pts)})]);
+    btn.addEventListener('click',function(){openScore=openScore===k?null:k;renderScores()});
+    var li=el('li',{style:'display:block;padding:0'},[btn]);
+    if(openScore===k){
+      var lg=el('div',{cls:'ledger'});
+      x.rows.forEach(function(e){lg.appendChild(el('div',{cls:'lr'+(e.kind==='notice'?' n':'')},[el('span',{text:md(e.date)+slotLabel(e.slot)}),el('span',{text:e.text}),el('span',{text:fmtPts(e.pts)})]))});
+      var cp=el('button',{type:'button',cls:'btn mt',style:'min-height:36px;font-size:14px'},['複製這班明細']);
+      cp.addEventListener('click',async function(){
+        var rows=[['日期','班級','內容','扣分']].concat(x.rows.map(function(e){return [e.date,clsLabel(e.dept,e.cls),e.text,-e.pts]}));
+        toast(await copyText(tableText(rows,true))?'已複製 '+clsLabel(x.dept,x.cls)+' 的扣分明細':'複製失敗')});
+      lg.appendChild(cp);li.appendChild(lg);
+    }
+    ul.appendChild(li);
+  });
+}
+function renderStats(){
+  renderScores();
+  var rs=statRecs;
+  $('mTotal').textContent=rs.length;
+  var byCls={},days={},byIss={},byTrash={};
+  rs.forEach(function(r){
+    var k=r.dept+'|'+r.cls;(byCls[k]=byCls[k]||{n:0,iss:{}}).n++;days[r.date]=1;
+    var labels=(r.issues||[]).filter(function(i){return i!=='other'}).map(function(i){return ISSUE_LABEL[i]||i});
+    if((r.custom&&r.custom.length)||r.note)labels.push('其他');
+    labels.forEach(function(l){byIss[l]=(byIss[l]||0)+1;byCls[k].iss[l]=(byCls[k].iss[l]||0)+1});
+    (r.trash||[]).forEach(function(t){byTrash[t]=(byTrash[t]||0)+1});
+  });
+  $('mClasses').textContent=Object.keys(byCls).length;$('mDays').textContent=Object.keys(days).length;
+  var il=Object.keys(byIss).map(function(k){return [k,byIss[k]]}).sort(function(a,b){return b[1]-a[1]});
+  bars($('issueList'),il,il.length?il[0][1]:1);
+  var tl=Object.keys(byTrash).map(function(k){return [k,byTrash[k]]}).sort(function(a,b){return b[1]-a[1]});
+  bars($('trashList'),tl,tl.length?tl[0][1]:1);
+}
+function tableText(rows,tsv){
+  if(tsv)return rows.map(function(r){return r.map(function(v){return String(v==null?'':v).replace(/[\t\r\n]+/g,' ')}).join('\t')}).join('\n');
+  var q=function(v){v=String(v==null?'':v);return /[",\n]/.test(v)?'"'+v.replace(/"/g,'""')+'"':v};
+  return '﻿'+rows.map(function(r){return r.map(q).join(',')}).join('\r\n');
+}
+function recRows(rs){
+  var rows=[['日期','時段','學期','部別','班級','掃區','位置','問題類型','垃圾種類','其他說明','廣播文字','檢查人']];
+  rs.slice().sort(function(a,b){return occ(a)<occ(b)?-1:occ(a)>occ(b)?1:(a.ts-b.ts)}).forEach(function(r){
+    var iss=(r.issues||[]).filter(function(i){return i!=='other'}).map(function(i){return ISSUE_LABEL[i]||i});if((r.custom&&r.custom.length)||r.note)iss.push('其他');
+    rows.push([r.date,slotLabel(r.slot),r.term||'',r.dept,clsLabel(r.dept,r.cls),r.zone,r.loc,iss.join('、'),(r.trash||[]).join('、'),(r.custom||[]).concat(r.note?[r.note]:[]).join('、'),recordText(r),r.inspector]);
+  });
+  return rows;
+}
+function toCSV(rs){return tableText(recRows(rs))}
+async function copyText(text){
+  try{await navigator.clipboard.writeText(text);return true}catch(e){}
+  var ta=el('textarea',{style:'position:absolute;left:-9999px;top:0'});ta.value=text;document.body.appendChild(ta);ta.select();
+  var ok=false;try{ok=document.execCommand('copy')}catch(e){}ta.remove();return ok;
+}
+var CAN_DOWNLOAD=true;   /* Claude 頁面不允許下載檔案，改用複製 */
+function download(name,text,type){
+  try{var a=el('a',{href:URL.createObjectURL(new Blob([text],{type:type})),download:name});document.body.appendChild(a);a.click();setTimeout(function(){URL.revokeObjectURL(a.href);a.remove()},1000);return true}catch(e){return false}
+}
+
+/* ---------- 設定 ---------- */
+function renderSet(){
+  $('sharedHint').hidden=Store.mode==='local';
+  $('versionInfo').textContent='網頁版本：'+(window.APP_VERSION||'未標示');
+  if(Store.mode==='sheets')gs('apiInfo').then(function(i){if(i&&i.build)$('versionInfo').textContent='網頁版本：'+(window.APP_VERSION||'未標示')+'｜試算表程式版本：'+i.build}).catch(function(){});
+  $('ruleRec').value=RULES.per;$('ruleNotice').value=RULES.notice;
+  seg($('ruleUnit'),[['record','整筆扣一次'],['issue','每個問題各扣']],RULES.unit,function(v){saveRules({unit:v})});
+  seg($('ruleMode'),[['replace','取代那一次的分數'],['add','另外加扣']],RULES.mode,function(v){saveRules({mode:v})});
+  var a=RULES.per,b=RULES.notice;
+  $('ruleExample').textContent='例：同一個問題第 1 次扣 '+a+' 分，第 2 次登記時開勸導單，'+(RULES.mode==='replace'?'這次改扣 '+b+' 分，合計 '+(a+b)+' 分。':'這次扣 '+a+' 分再加扣 '+b+' 分，合計 '+(a+a+b)+' 分。');
+  $('setWho').value=SET.who;$('setHeader').value=SET.header;$('setEmpty').value=SET.empty;$('setRepeat').value=repeatDays();$('setNoticeTitle').value=SET.noticeTitle;$('setNoticeEnd').value=SET.noticeEnd;$('setPin').value=SET.pin||'';
+  listEditor($('setPhrases'),SET.phrases,'還沒有自訂常用語。在登記時選「其他」並填寫，就會自動存進來。',function(i){SET.phrases.splice(i,1);saveSet();renderSet();renderReg()});
+  listEditor($('setTrash'),SET.trash,'還沒有自訂垃圾種類。在「其他垃圾」填過就會自動存進來。',function(i){SET.trash.splice(i,1);saveSet();renderSet();renderReg()});
+  var modeText={local:'資料只存在這支手機的瀏覽器裡，清除瀏覽器資料或換手機就會不見。'+(CAN_DOWNLOAD?'請定期按「備份資料」下載備份檔，':'請定期按「複製備份」，把紀錄貼到手機的備忘錄保存，')+'換手機時用「貼上備份還原」。之後改用 Google 試算表版，可以把這些紀錄一次匯進去。',
+    sheets:'資料存在學校的 Google 試算表，多人可同時登記，紀錄會一直保留。網路不穩時會先存在手機，連線後自動補傳。',
+    claude:'資料存在這個頁面的雲端資料庫，換裝置打開也看得到。'};
+  $('setMode').textContent=modeText[Store.mode];
+  $('localTools').hidden=Store.mode!=='local';$('importTools').hidden=Store.mode==='local';renderBackupInfo();$('reloadZones').hidden=Store.mode!=='sheets';$('pinWrap').hidden=Store.mode!=='sheets';$('homeHint').hidden=Store.mode!=='sheets';$('sheetBtn').hidden=Store.mode!=='sheets';
+  $('zoneInfo').textContent=ZONES_FALLBACK&&FLAGS.hosted?'還沒讀到試算表「掃區對照表」的班級資料。請確認存取密碼與網路，再按下方「重新讀取試算表的掃區表」。':ZONES_FALLBACK?'讀不到試算表「掃區對照表」的班級資料，目前暫用內建的表（'+zoneCounts(ZONES)+'）。登記可以照常進行，但試算表的扣分總表可能只列出有扣分的班級。請按下方「重新讀取試算表的掃區表」；仍然如此，請在試算表的「環境巡檢」選單執行「建立／檢查工作表」。'
+    :'目前使用：'+(TERM?TERM+' 學期，':'')+zoneCounts(ZONES)+(Store.mode==='sheets'?'（來自試算表「掃區對照表」工作表）':'');
+  $('zoneInfo').classList.toggle('alert',ZONES_FALLBACK);
+}
+function listEditor(ul,arr,emptyText,onDel){
+  ul.textContent='';
+  if(!arr.length){ul.appendChild(el('li',{cls:'empty',text:emptyText}));return}
+  arr.forEach(function(t,i){ul.appendChild(el('li',null,[el('span',{cls:'txt',text:t}),el('button',{type:'button',cls:'btn ghost danger','aria-label':'刪除「'+t+'」',onclick:function(){onDel(i)}},['刪除'])]))});
+}
+
+/* ---------- 分頁 ---------- */
+function showTab(name){
+  ['reg','msg','warn','stats','set'].forEach(function(t){$('tab-'+t).hidden=t!==name});
+  document.querySelectorAll('.tabs button').forEach(function(b){if(b.dataset.tab===name)b.setAttribute('aria-current','page');else b.removeAttribute('aria-current')});
+  $('addbar').hidden=name!=='reg';document.body.classList.toggle('no-addbar',name!=='reg');
+  if(name==='msg'){if(!$('msgDate').value)$('msgDate').value=$('regDate').value||today;if(!UI.msgSlot)UI.msgSlot=UI.slot;loadMsg()}
+  if(name==='stats')loadStats();
+  if(name==='warn')loadNotices();
+  if(name==='set')renderSet();
+  window.scrollTo(0,0);
+}
+
+/* ---------- 啟動 ---------- */
+var daySeq=0,dayLoading=false;
+async function loadDay(){
+  var d=$('regDate').value||today,my=++daySeq,rs;dayLoading=true;
+  try{rs=await Store.list(addDays(d,-repeatDays()),d)}catch(e){if(my===daySeq)toast('讀取失敗：'+e.message);rs=[]}
+  if(my!==daySeq)return;
+  dayLoading=false;winRecs=rs;dayRecs=rs.filter(function(r){return r.date===d});renderReg();refreshBadgeFrom(winRecs,d);
+}
+/* ---------- 放在外部網址的版本：連線、校名、平面圖 ---------- */
+var HELLO=null;
+function hostedWarn(msg,act,fn){$('hostedWarn').hidden=!msg;$('hostedWarnTxt').textContent=msg||'';var a=$('hostedAct');a.hidden=!act;if(act){a.textContent=act;a.onclick=fn}}
+function applySchool(title){
+  title=String(title||'').trim();if(!title)return;
+  var i=title.indexOf(' '),school=i>0?title.slice(0,i):'';
+  document.title=title;$('brandSchool').textContent=school;
+  if(school&&school!==SCHOOL_NAME){var oldDef=DEFAULTS.noticeTitle;SCHOOL_NAME=school;DEFAULTS.noticeTitle=school+' 外掃整潔區域勸導單';if(SET.noticeTitle===oldDef)SET.noticeTitle=DEFAULTS.noticeTitle}
+  LS.set('schoolTitle',title);
+}
+async function hostedPrepare(){
+  if(Store.mode==='connect'){document.body.classList.add('need-connect');$('connectBox').hidden=false;$('loading').hidden=true;return false}
+  applySchool(LS.get('schoolTitle',''));
+  try{HELLO=await gs('apiHello');applySchool(HELLO.title)}
+  catch(e){HELLO=null;hostedWarn('目前連不上試算表程式：'+e.message+'。仍可登記，連線恢復後會自動上傳。')}
+  /* 平面圖：和試算表程式同一版就用手機上存的，不必每次下載 */
+  var sc=LS.get('school',null);
+  if(HELLO&&(!sc||sc.build!==HELLO.build)){try{var g=await gs('apiGetSchool');if(g&&g.map){sc={build:g.build,map:g.map};LS.set('school',sc)}}catch(e){}}
+  if(sc&&sc.map)MAP=sc.map;
+  return true;
+}
+function needPin(){hostedWarn('請先到「設定」輸入存取密碼（請向管理者索取），輸入後會自動重新讀取。','前往設定',function(){showTab('set');var i=$('setPin');if(i)i.focus()})}
+
+async function start(){
+  await Store.init();
+  if(Store.mode==='sheets'){await readUrlSettings();syncUrlSettings()}   /* 先帶入主畫面捷徑的密碼，再向試算表讀資料 */
+  if(FLAGS.hosted&&!(await hostedPrepare()))return;
+  try{var zd=await Store.zones();setZones(zd);if(ZONES_FALLBACK&&!FLAGS.hosted)toast('讀不到試算表的掃區表，暫用內建資料（詳見「設定」）');if(zd&&zd.cached)hostedWarn('目前連不上試算表程式，暫用上次讀取的掃區表；登記會在連線恢復後自動上傳。')}
+  catch(e){setZones(Object.assign({},window.ZONES_DEFAULT,{fallback:true}));if(FLAGS.hosted){if(/密碼/.test(e.message))needPin();else hostedWarn('讀不到試算表的掃區表：'+e.message,'重新整理',function(){location.reload()})}else toast('讀不到掃區表，先用內建資料：'+e.message)}
+  try{RULES=normRules(await Store.getRules())}catch(e){RULES=normRules(null)}
+  await loadShared();
+  await loadNoticeList();
+  $('regDate').value=today;UI.slot=nowSlot();UI.msgSlot=UI.slot;   /* 每次打開都依現在時間選上午或下午 */
+  if(Store.mode==='claude'||FLAGS.noDownload){CAN_DOWNLOAD=false;$('exportBtn').textContent='複製紀錄表格';$('zoneExport').textContent='複製目前的表';$('backupBtn').textContent='複製備份';$('restoreFileLink').hidden=true}
+  if(Store.mode==='local'){var okStore=false;try{localStorage.setItem('cleanapp.test','1');okStore=localStorage.getItem('cleanapp.test')==='1';localStorage.removeItem('cleanapp.test')}catch(e){}
+    $('storageWarn').hidden=okStore;}
+  renderReg();renderSync();
+  $('loading').hidden=true;
+  if(Store.mode==='sheets')gs('apiRefreshScores').catch(function(){});   // 試算表還沒有這學期的扣分總表時順便建立（很快，不擋畫面）
+  await loadDay();
+  renderBackupWarn();
+  if(Store.mode==='sheets'){Store.flush();setInterval(function(){Store.flush()},20000);window.addEventListener('online',function(){Store.flush()})}
+}
+document.querySelectorAll('.tabs button').forEach(function(b){b.addEventListener('click',function(){showTab(b.dataset.tab)})});
+$('addBtn').addEventListener('click',addRecord);
+$('connectBtn').addEventListener('click',function(){var id=parseSystem($('connectUrl').value);if(!id){$('connectErr').textContent='看不出這是系統的網址，請確認後再貼一次。';return}LS.set('api',id);location.href=location.pathname+'?s='+encodeURIComponent(id)});
+$('zoomIn').addEventListener('click',function(){zoomBy(1.35)});
+$('zoomOut').addEventListener('click',function(){zoomBy(1/1.35)});
+$('detailClose').addEventListener('click',function(){closeDetail();scrollToEl($('mapStep'))});
+window.addEventListener('resize',function(){if(mapOn())applyZoom()});
+$('search').addEventListener('input',doSearch);
+$('regDate').addEventListener('change',function(){$('msgDate').value=$('regDate').value;loadDay()});
+['locOther','trashOther','issOther'].forEach(function(i){$(i).addEventListener('input',function(){if(i==='locOther'&&$(i).value)S.loc=null;$('err').textContent='';if(i==='locOther')renderReg();else renderPreview()})});
+$('msgDate').addEventListener('change',loadMsg);
+$('copyBtn').addEventListener('click',copyMsg);
+$('issuedToday').addEventListener('click',async function(){var ns=issuedList().filter(function(n){return n.date===today});if(!ns.length)return;
+  if(CAN_DOWNLOAD)downloadNotices(ns.map(issuedDoc),'勸導單_'+rocDate(today)+'.docx');
+  else toast(await copyText(ns.map(function(n){return n.text||''}).join('\n\n────────\n\n'))?'已複製 '+ns.length+' 張勸導單':'複製失敗')});
+$('copyNoticeList').addEventListener('click',async function(){var xs=pendingSheets();if(!xs.length)return;
+  toast(await copyText(noticeListText(xs))?'已複製一覽表（'+xs.length+' 班）':'複製失敗')});
+$('from').addEventListener('change',loadStats);$('to').addEventListener('change',loadStats);
+$('exportBtn').addEventListener('click',async function(){
+  if(!CAN_DOWNLOAD){toast(await copyText(tableText(recRows(statRecs),true))?'已複製 '+statRecs.length+' 筆，可以貼到 Excel 或 Google 試算表':'複製失敗');return}
+  var rd=rangeDates(),lab=UI.range==='all'?'全部':UI.range==='term'?TERM:rd[0]+'_'+rd[1];if(!download('環境巡檢紀錄_'+lab+'.csv',toCSV(statRecs),'text/csv;charset=utf-8'))toast('這個環境不能下載檔案')});
+$('sheetBtn').addEventListener('click',async function(){try{var i=await gs('apiInfo');window.open(i.url,'_blank')}catch(e){toast(e.message)}});
+$('setWho').addEventListener('change',function(){SET.who=clean($('setWho').value);saveSet();renderSync();toast('已儲存')});
+$('setHeader').addEventListener('change',function(){SET.header=$('setHeader').value.trim()||DEFAULTS.header;saveSet();toast('已儲存')});
+$('setRepeat').addEventListener('change',function(){var n=Math.round(+$('setRepeat').value);if(!(n>=3&&n<=60)){toast('請填 3 到 60 之間的天數');$('setRepeat').value=repeatDays();return}
+  SET.repeatDays=n;saveSet();toast('已儲存：'+windowLabel()+'重複就提醒');loadDay()});
+$('setNoticeTitle').addEventListener('change',function(){SET.noticeTitle=$('setNoticeTitle').value.trim()||DEFAULTS.noticeTitle;saveSet();toast('已儲存')});
+$('setNoticeEnd').addEventListener('change',function(){SET.noticeEnd=$('setNoticeEnd').value.trim()||DEFAULTS.noticeEnd;saveSet();toast('已儲存')});
+async function saveRules(p){
+  var r=normRules(Object.assign({},RULES,p));
+  try{await Store.saveRules(r);RULES=r;renderSet();toast('扣分規則已儲存')}catch(e){toast('儲存失敗：'+e.message);renderSet()}
+}
+$('ruleRec').addEventListener('change',function(){var n=Math.round(+$('ruleRec').value);if(!(n>=0&&n<=20)){toast('請填 0 到 20');renderSet();return}saveRules({per:n})});
+$('ruleNotice').addEventListener('change',function(){var n=Math.round(+$('ruleNotice').value);if(!(n>=0&&n<=50)){toast('請填 0 到 50');renderSet();return}saveRules({notice:n})});
+/* 複製「所有班級 × 日期」的扣分總表（目前選的期間），可直接貼到 Google 試算表或 Excel */
+$('copyScores').addEventListener('click',async function(){
+  var M=scoreMatrix(ledgerOf(statRecs,statNotices(),RULES,statRange[0],statRange[1]),ZONES);
+  toast(await copyText(tableText(matrixTable(M,false),true))?'已複製扣分總表（'+M.rows.length+' 班 × '+M.dates.length+' 天），可直接貼到試算表':'複製失敗')});
+$('setEmpty').addEventListener('change',function(){SET.empty=$('setEmpty').value.trim()||DEFAULTS.empty;saveSet();toast('已儲存')});
+$('setPin').addEventListener('change',function(){SET.pin=$('setPin').value;saveSet();toast('已儲存');if(FLAGS.hosted){setTimeout(function(){location.reload()},400);return}Store.flush();loadShared().then(function(ok){if(ok){renderSet();renderReg()}})});
+function backupData(){return {app:'cleanapp',version:2,exported:new Date().toISOString(),records:LS.get('records',[]),notices:LS.get('notices',[]),rules:LS.get('rules',null),settings:SET}}
+async function doBackup(){
+  var data=backupData(),text=JSON.stringify(data),ok;
+  if(CAN_DOWNLOAD)ok=download('環境巡檢備份_'+today+'.json',text,'application/json');
+  else ok=await copyText(text);
+  if(!ok){toast('備份失敗，請再試一次');return}
+  LS.set('lastBackup',Date.now());renderBackupWarn();renderBackupInfo();
+  toast(CAN_DOWNLOAD?'已下載備份檔（'+data.records.length+' 筆）':'已複製備份（'+data.records.length+' 筆），請貼到備忘錄保存');
+}
+function backupRef(){var recs=LS.get('records',[]);if(!recs.length)return null;
+  var first=recs.reduce(function(m,r){return Math.min(m,r.ts||Date.now())},Date.now());return Math.max(LS.get('lastBackup',0)||0,first)}
+function renderBackupWarn(){
+  var w=$('backupWarn');if(Store.mode!=='local'){w.hidden=true;return}
+  var ref=backupRef(),days=ref?Math.floor((Date.now()-ref)/86400000):0;
+  w.hidden=!(ref&&days>=7);
+  $('backupWarnTxt').textContent='紀錄只存在這支手機，已經 '+days+' 天沒備份了。';
+}
+function renderBackupInfo(){
+  var lb=LS.get('lastBackup',0),n=LS.get('records',[]).length;
+  $('backupInfo').textContent=Store.mode!=='local'?'':'這支手機有 '+n+' 筆紀錄，'+(lb?'上次備份：'+ymd(new Date(lb)):'還沒有備份過')+'。';
+}
+async function restoreData(text){
+  var d;try{d=JSON.parse(String(text).trim())}catch(e){throw new Error('看不懂這段文字，請確認是完整的備份內容')}
+  if(!d||d.app!=='cleanapp'||!Array.isArray(d.records))throw new Error('這不是這個系統的備份');
+  var valid=d.records.filter(function(r){return r&&r.id&&r.date&&r.dept&&r.cls&&r.short!=null&&r.phrase});
+  if(Store.mode==='local'){
+    var cur=LS.get('records',[]),ids={};cur.forEach(function(r){ids[r.id]=1});var add=valid.filter(function(r){return !ids[r.id]});
+    if(!LS.set('records',cur.concat(add)))throw new Error('手機儲存空間不足');
+    if(Array.isArray(d.notices)){var cn=LS.get('notices',[]),nid={};cn.forEach(function(n){nid[n.id]=1});LS.set('notices',cn.concat(d.notices.filter(function(n){return n&&n.id&&!nid[n.id]})))}
+    if(d.rules&&!LS.get('rules',null))LS.set('rules',normRules(d.rules));
+    if(d.settings){SET=Object.assign({},DEFAULTS,d.settings);saveSet()}
+    await loadNoticeList();try{RULES=normRules(await Store.getRules())}catch(e){}
+    return add.length;
+  }
+  var have=await Store.list('2000-01-01','9999-12-31'),hid={};have.forEach(function(r){hid[r.id]=1});
+  var todo=valid.filter(function(r){return !hid[r.id]}),done=0;
+  for(var i=0;i<todo.length;i++){await Store.add(todo[i]);done++;if(done%5===0)toast('匯入中 '+done+'/'+todo.length+'…')}
+  if(Array.isArray(d.notices)&&d.notices.length){await loadNoticeList();var have2={};NOTICES.forEach(function(n){have2[n.id]=1});
+    for(var j=0;j<d.notices.length;j++){var n=d.notices[j];if(n&&n.id&&!have2[n.id]){await Store.addNotice(n);NOTICES.push(n)}}}
+  if(d.settings){(d.settings.phrases||[]).forEach(function(p){if(SET.phrases.indexOf(p)<0)SET.phrases.push(p)});(d.settings.trash||[]).forEach(function(p){if(SET.trash.indexOf(p)<0)SET.trash.push(p)});saveSet()}
+  return done;
+}
+async function runRestore(text){
+  try{var n=await restoreData(text);toast((Store.mode==='local'?'已還原 ':'已匯入 ')+n+' 筆');$('restoreBox').hidden=true;$('restorePaste').value='';
+    renderSet();renderSync();loadDay();renderBackupWarn()}
+  catch(e){toast((Store.mode==='local'?'還原':'匯入')+'失敗：'+e.message)}
+}
+$('backupBtn').addEventListener('click',doBackup);
+$('backupNow').addEventListener('click',doBackup);
+$('restorePasteBtn').addEventListener('click',function(){$('restoreBox').hidden=!$('restoreBox').hidden;if(!$('restoreBox').hidden)$('restorePaste').focus()});
+/* 一個輸入框收兩種來源：貼上文字，或選擇／拖曳檔案（檔案內容放進框裡） */
+function fileInto(box,file,after){if(!file)return;var rd=new FileReader();rd.onload=function(){box.value=String(rd.result);if(after)after()};rd.readAsText(file,'utf-8')}
+function dropInto(box,after){
+  box.addEventListener('dragover',function(ev){ev.preventDefault();box.classList.add('drop')});
+  box.addEventListener('dragleave',function(){box.classList.remove('drop')});
+  box.addEventListener('drop',function(ev){ev.preventDefault();box.classList.remove('drop');var f=ev.dataTransfer&&ev.dataTransfer.files&&ev.dataTransfer.files[0];fileInto(box,f,after)});
+}
+dropInto($('restorePaste'));
+$('importPasteBtn').addEventListener('click',function(){$('restoreBox').hidden=!$('restoreBox').hidden;if(!$('restoreBox').hidden)$('restorePaste').focus()});
+$('restoreGo').addEventListener('click',function(){var v=$('restorePaste').value;if(!v.trim()){toast('請先貼上備份內容');return}runRestore(v)});
+$('restoreFile').addEventListener('change',function(ev){var f=ev.target.files[0];ev.target.value='';fileInto($('restorePaste'),f,function(){runRestore($('restorePaste').value)})});
+$('reloadZones').addEventListener('click',async function(){try{setZones(await Store.zones());saveUI();renderSet();renderReg();toast(ZONES_FALLBACK?'仍然讀不到試算表的掃區表，暫用內建資料':'已重新讀取掃區表')}catch(e){toast(e.message)}});
+var zoneDraft=null;
+function zoneCounts(zs){var d=[],c={};zs.forEach(function(z){if(d.indexOf(z.dept)<0)d.push(z.dept);(c[z.dept]=c[z.dept]||{})[z.cls]=1});
+  return d.map(function(x){return x+' '+Object.keys(c[x]).length+' 班'}).join('、')+'，共 '+zs.length+' 個掃區'}
+function previewZones(text){
+  var box=$('zoneSummary');box.textContent='';zoneDraft=null;$('zonePreview').hidden=false;
+  var n;try{n=normalizeZones(parseTable(text))}catch(e){n={zones:[],errors:[e.message]}}
+  if(n.errors.length){
+    box.appendChild(el('p',{cls:'sum-bad',text:'這份表有問題，請修正後再匯入：'}));
+    box.appendChild(el('ul',null,n.errors.slice(0,8).map(function(t){return el('li',{text:t})})));
+    $('zoneApply').hidden=true;$('zoneTerm').parentNode.hidden=true;return;
+  }
+  zoneDraft=n.zones;
+  var key=function(z){return z.dept+'|'+z.cls},oldC={},newC={};
+  ZONES.forEach(function(z){oldC[key(z)]=1});n.zones.forEach(function(z){newC[key(z)]=1});
+  var added=Object.keys(newC).filter(function(k){return !oldC[k]}).map(function(k){var p=k.split('|');return clsLabel(p[0],p[1])});
+  var removed=Object.keys(oldC).filter(function(k){return !newC[k]}).map(function(k){var p=k.split('|');return clsLabel(p[0],p[1])});
+  var sig=function(zs){var m={};zs.forEach(function(z){(m[key(z)]=m[key(z)]||[]).push(z.name)});return m};
+  var so=sig(ZONES),sn=sig(n.zones),changed=Object.keys(sn).filter(function(k){return so[k]&&so[k].join('/')!==sn[k].join('/')}).length;
+  box.appendChild(el('p',{cls:'sum-ok',text:'新的表：'+zoneCounts(n.zones)}));
+  var ul=el('ul');
+  ul.appendChild(el('li',{text:'新增班級：'+(added.length?added.join('、'):'無')}));
+  ul.appendChild(el('li',{text:'移除班級：'+(removed.length?removed.join('、'):'無')}));
+  ul.appendChild(el('li',{text:'掃區有變動的班級：'+changed+' 班'}));
+  box.appendChild(ul);
+  $('zoneApply').hidden=false;$('zoneTerm').parentNode.hidden=false;$('zoneTerm').value=TERM;
+}
+$('zoneExport').addEventListener('click',async function(){
+  if(!CAN_DOWNLOAD){toast(await copyText(tableText(zoneRows(ZONES),true))?'已複製整張表，可以貼到 Excel 或 Google 試算表修改':'複製失敗');return}
+  if(!download('掃區對照表_'+(TERM||today)+'.csv',tableText(zoneRows(ZONES)),'text/csv;charset=utf-8'))toast('這個環境不能下載檔案')});
+$('zonePasteBtn').addEventListener('click',function(){$('zonePasteBox').hidden=!$('zonePasteBox').hidden;if(!$('zonePasteBox').hidden)$('zonePaste').focus()});
+var zoneTimer=null;
+function zoneCheckSoon(){clearTimeout(zoneTimer);zoneTimer=setTimeout(function(){var v=$('zonePaste').value;if(v.trim())previewZones(v);else $('zonePreview').hidden=true},350)}
+$('zonePaste').addEventListener('input',zoneCheckSoon);   /* 貼上後自動檢查，不必另外按鈕 */
+dropInto($('zonePaste'),zoneCheckSoon);
+$('zoneFile').addEventListener('change',function(ev){var f=ev.target.files[0];ev.target.value='';fileInto($('zonePaste'),f,function(){previewZones($('zonePaste').value)})});
+$('zoneCancel').addEventListener('click',function(){zoneDraft=null;$('zonePreview').hidden=true});
+$('zoneApply').addEventListener('click',async function(){
+  if(!zoneDraft)return;var term=clean($('zoneTerm').value);
+  if(!term){toast('請填學期名稱，例如 115-2');$('zoneTerm').focus();return}
+  var data={term:term,rows:zoneDraft.map(function(z){return {dept:z.dept,cls:z.cls,name:z.name,short:z.short,type:z.type,desc:z.desc,locs:z.locs}})};
+  try{await Store.saveZones(data);setZones(data);saveUI();zoneDraft=null;$('zonePreview').hidden=true;$('zonePasteBox').hidden=true;$('zonePaste').value='';
+    renderSet();renderReg();toast('掃區表已更新為 '+term+' 學期')}catch(e){toast('更新失敗：'+e.message)}
+});
+$('sync').addEventListener('click',function(){if(Store.mode==='sheets'&&Store.pending.length){toast('重新上傳中…');Store.flush()}else showTab('set')});
+start();
+</script>
+</body>
+</html>
