@@ -214,12 +214,17 @@ function apiAutoUpdate(pin) {
   return { ok: true, build: m.build, already: !!r.already };
 }
 
+var SELF_SCOPES_ = ['spreadsheets', 'drive', 'script.container.ui', 'script.external_request', 'script.projects', 'script.deployments'].map(function (x) { return 'https://www.googleapis.com/auth/' + x; });
 /** 部署工具完成前的自我檢查：試算表、Apps Script API（自動更新用）、連到 GitHub 更新網站，三項都要通過 */
 function apiSelfCheck(pin) {
   var e = check_(pin); if (e) return e;
   var r = { ok: false, build: String(CODE_BUILD), sheet: false, api: false, fetch: false };
   try { setSheet_(); autoUpdateOn_(); r.sheet = true; } catch (x) { r.sheetMsg = String(x && x.message || x); }
   try { scriptApi_('get', ''); scriptApi_('get', '/deployments'); r.api = true; } catch (x) { r.apiMsg = String(x && x.message || x); }
+  try {   // 列出沒授權到的權限（Google 授權畫面可以只勾部分）
+    var info = ScriptApp.getAuthorizationInfo(ScriptApp.AuthMode.FULL), got = info.getAuthorizedScopes ? info.getAuthorizedScopes() : null;
+    if (got) r.missing = SELF_SCOPES_.filter(function (x) { return got.indexOf(x) < 0; });
+  } catch (x) {}
   var m = latestProgram_(); r.fetch = !m.error; if (m.error) r.fetchMsg = m.error;
   r.ok = r.sheet && r.api && r.fetch;
   return r;
@@ -313,6 +318,8 @@ function menuRefreshScores() {
 /** 第一次使用時執行一次（之後重複執行也沒關係）。執行紀錄會顯示有沒有找到網頁檔 */
 function setup() {
   var PERM = '授權時請把權限全部勾選（勾最上面的「全選」），再重新執行 setup。';
+  // Google 的授權畫面可以只勾部分權限，之後執行也不會再主動詢問：缺任何一項就停下來、重新顯示權限清單
+  if (typeof ScriptApp !== 'undefined' && ScriptApp.requireAllScopes && ScriptApp.AuthMode) ScriptApp.requireAllScopes(ScriptApp.AuthMode.FULL);
   try {
     recSheet_();
     noticeSheet_();
@@ -331,6 +338,7 @@ function setup() {
   // 掃區表已在上面補齊；學期確定後就建立扣分總表
   if (currentTerm_()) { try { refreshScores_(true); } catch (err) { Logger.log('扣分總表暫時無法建立：' + err); } }
   else markScores_('');
+  if (CONFIG.APP_SOURCE === 'project') { Logger.log('完成。權限都已授權，網頁使用專案內的 Index.html。'); return '完成'; }
   var f = appFile_();
   var msg = f ? '完成。找到網頁檔「' + f.getName() + '」（更新時間：' + Utilities.formatDate(f.getLastUpdated(), CONFIG.TIMEZONE, 'yyyy/MM/dd HH:mm') + '）'
           : APP_FILE_ERR ? '還差一步：讀不到雲端硬碟（' + APP_FILE_ERR.message + '）。可能是授權時沒有勾選雲端硬碟的權限，' + PERM
@@ -606,7 +614,7 @@ function markScores_(term) {
 }
 
 /** 重算扣分總表與扣分明細。force = true 時每個學期都重算 */
-var CODE_BUILD = '2026-12-10 03:07';   // 建置時填入版本；部署新版後第一次開啟網頁，會依新版的計算方式重算所有扣分表
+var CODE_BUILD = '2026-12-10 11:53';   // 建置時填入版本；部署新版後第一次開啟網頁，會依新版的計算方式重算所有扣分表
 
 function refreshScores_(force) {
   if (ensureZones_()) force = true;   // 掃區表是空的：先補上，全部班級才會出現在扣分總表
