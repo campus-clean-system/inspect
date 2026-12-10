@@ -576,7 +576,7 @@ function markScores_(term) {
 }
 
 /** 重算扣分總表與扣分明細。force = true 時每個學期都重算 */
-var CODE_BUILD = '2026-12-10 16:53';   // 建置時填入版本；部署新版後第一次開啟網頁，會依新版的計算方式重算所有扣分表
+var CODE_BUILD = '2026-12-10 17:02';   // 建置時填入版本；部署新版後第一次開啟網頁，會依新版的計算方式重算所有扣分表
 
 function refreshScores_(force) {
   if (ensureZones_()) force = true;   // 掃區表是空的：先補上，全部班級才會出現在扣分總表
