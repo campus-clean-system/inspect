@@ -108,6 +108,33 @@ function updateProgram_(m) {
   } finally { lock.releaseLock(); }
 }
 
+/* ---------------- 手機開啟網址與 QR 碼 ----------------
+ * 系統代碼（部署 ID）由外部網址版網頁（apiGetSchool）或部署工具的自我檢查（apiSelfCheck）告訴我們，存在 Script Properties；
+ * 選單顯示 GitHub 網址，並可在新分頁開啟可列印的 QR 碼（網頁網址加上 #qr）。網址不含存取密碼。 */
+var WEB_BASE_ = 'https://campus-clean-system.github.io/inspect/';
+function rememberWebId_(id) {
+  id = String(id || '');
+  if (!/^[A-Za-z0-9_-]{20,}$/.test(id)) return;
+  try { var st = PropertiesService.getScriptProperties(); if (st.getProperty('webId') !== id) st.setProperty('webId', id); } catch (e) {}
+}
+function webLink_() {
+  var id = '';
+  try { id = PropertiesService.getScriptProperties().getProperty('webId') || ''; } catch (e) {}
+  if (!id) { try { var m = String(ScriptApp.getService().getUrl() || '').match(/\/s\/([A-Za-z0-9_-]{20,})\/exec/); if (m) id = m[1]; } catch (e) {} }
+  return id ? WEB_BASE_ + '?s=' + id : '';
+}
+function menuShowQr() {
+  var ui = SpreadsheetApp.getUi(), link = webLink_();
+  if (!link) { ui.alert('還不知道手機開啟網址', '請用部署工具執行一次「部署或更新」，或請任一支已連線的手機打開系統網頁一次，之後這裡就會顯示。', ui.ButtonSet.OK); return; }
+  var esc = function (x) { return String(x).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/"/g, '&quot;'); };
+  var html = '<div style="font-family:sans-serif;font-size:14px;line-height:1.6;color:#222">'
+    + '<p style="margin:0 0 6px">手機開啟網址（不含存取密碼，密碼請另外告知）：</p>'
+    + '<input value="' + esc(link) + '" readonly onclick="this.select()" style="width:100%;box-sizing:border-box;font-size:13px;padding:6px">'
+    + '<p style="margin:14px 0 6px"><a href="' + esc(link + '#qr') + '" target="_blank" rel="noopener" style="display:inline-block;background:#1f5f4a;color:#fff;padding:9px 16px;border-radius:8px;text-decoration:none">顯示 QR 碼（可列印）</a></p>'
+    + '<p style="margin:0;color:#666">QR 碼會在新分頁開啟，可以直接給手機掃描或列印張貼；也可以把上面的網址傳給檢查人。</p></div>';
+  ui.showModalDialog(HtmlService.createHtmlOutput(html).setWidth(480).setHeight(250), '手機開啟網址與 QR 碼');
+}
+
 /** 還原成上一次「更新試算表程式」（手動或自動）之前的版本；還原掉的版本之後不會再自動裝回 */
 function rollbackProgram_() {
   var lock = LockService.getScriptLock(); if (!lock.tryLock(30000)) return { error: '系統忙碌中，請稍後再試。' };
@@ -173,8 +200,9 @@ function apiAutoUpdate(pin) {
 
 var SELF_SCOPES_ = ['spreadsheets', 'drive', 'script.container.ui', 'script.external_request'].map(function (x) { return 'https://www.googleapis.com/auth/' + x; });
 /** 部署工具完成前的自我檢查：試算表、程式儲存區（自動更新用）、連到 GitHub 更新網站，三項都要通過 */
-function apiSelfCheck(pin) {
+function apiSelfCheck(pin, webId) {
   var e = check_(pin); if (e) return e;
+  rememberWebId_(webId);
   var r = { ok: false, build: String(CODE_BUILD), sheet: false, store: false, fetch: false };
   try { setSheet_(); autoUpdateOn_(); r.sheet = true; } catch (x) { r.sheetMsg = String(x && x.message || x); }
   try {
@@ -222,8 +250,9 @@ function apiHello() {
   return { ok: true, api: API_VERSION, build: CODE_BUILD, title: CONFIG.TITLE, needPin: !!CONFIG.PIN };
 }
 /** 學校資料（平面圖等）：從專案裡的網頁檔取出，讓放在外部的網頁不必內含任何學校資料 */
-function apiGetSchool(pin) {
+function apiGetSchool(pin, webId) {
   var e = check_(pin); if (e) return e;
+  rememberWebId_(webId);   // 網頁告訴我們它用的系統代碼：試算表選單「手機開啟網址與 QR 碼」要用
   var map = null, m = appHtml_().match(/window\.MAP_DEFAULT = ([\s\S]*?);<\/script>/);
   if (m) { try { map = JSON.parse(m[1]); } catch (x) {} }
   return { title: CONFIG.TITLE, build: CODE_BUILD, map: map };
@@ -257,6 +286,8 @@ function appFile_() {
 
 function onOpen() {
   SpreadsheetApp.getUi().createMenu('環境巡檢')
+    .addItem('手機開啟網址與 QR 碼', 'menuShowQr')
+    .addSeparator()
     .addItem('建立／檢查工作表', 'setup')
     .addItem('重新計算扣分總表', 'menuRefreshScores')
     .addSeparator()
@@ -576,7 +607,7 @@ function markScores_(term) {
 }
 
 /** 重算扣分總表與扣分明細。force = true 時每個學期都重算 */
-var CODE_BUILD = '2026-12-10 17:02';   // 建置時填入版本；部署新版後第一次開啟網頁，會依新版的計算方式重算所有扣分表
+var CODE_BUILD = '2026-12-10 18:04';   // 建置時填入版本；部署新版後第一次開啟網頁，會依新版的計算方式重算所有扣分表
 
 function refreshScores_(force) {
   if (ensureZones_()) force = true;   // 掃區表是空的：先補上，全部班級才會出現在扣分總表
