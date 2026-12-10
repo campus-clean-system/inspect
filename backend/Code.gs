@@ -43,12 +43,14 @@ function doGet() {
 }
 
 /* ---------------- 更新試算表程式（不需檔案包） ----------------
- * 從 GitHub Pages 下載最新的通用程式（不含學校資料），以 Apps Script API 換掉專案裡的 Code，
- * 建立新版本並更新網頁部署（網址不變）。學校設定（School 檔）、網頁檔、資料都不動。
- * 需要：擁有者授權過 script.projects／script.deployments 權限，且帳號已開啟 Apps Script API。 */
+ * 從 GitHub Pages 下載最新的通用程式（不含學校資料），驗證檢查碼後存進這份程式自己的儲存區（Script Properties），
+ * 之後每次執行都先載入儲存區裡較新的版本（見檔案最後的「載入雲端更新的版本」）。
+ * 不改寫 Apps Script 專案、不需要 Apps Script API，所以不受「試算表內建的 Google Cloud 專案沒有啟用 Apps Script API」限制。
+ * 學校設定（School 檔）、網頁檔、資料都不動；網址不變。部署工具裝上更新的程式時，儲存區裡較舊的版本自動失效。 */
 var UPDATE_BASE = 'https://campus-clean-system.github.io/inspect/backend/';
 // 標記字串拆開寫，免得通用程式本身也含有標記（下載後的檢查靠這個判斷有沒有夾帶學校設定）
 var SCHOOL_START_ = '/* ===== 學校' + '設定開始', SCHOOL_END_ = '/* ===== 學校' + '設定結束 ===== */';
+var OV_CHUNK_ = 2500;   // 每段字數：Script Properties 每個值上限 9KB，中文一字最多 3 位元組
 function menuUpdateProgram() {
   var ui = SpreadsheetApp.getUi();
   var m = latestProgram_();
@@ -69,44 +71,17 @@ function latestProgram_() {
     return m;
   } catch (e) { return { error: '連不上更新網站：' + e.message }; }
 }
-/** 把含學校設定的整份程式拆成「學校設定」與「通用程式」 */
-function splitSchool_(src) {
-  var a = src.indexOf(SCHOOL_START_), b = src.indexOf(SCHOOL_END_);
-  if (a >= 0 && b > a) return { school: src.slice(a, b + SCHOOL_END_.length) + '\n', code: src.slice(0, a) + src.slice(b + SCHOOL_END_.length) };
-  var m = src.match(/var CONFIG = \{[\s\S]*?\n\};\n/);   // 更早的版本沒有標記：至少保留 CONFIG
-  return m ? { school: SCHOOL_START_ + ' ===== */\n' + m[0] + 'var ZONES_DEFAULT_ = null;\n' + SCHOOL_END_ + '\n', code: src.replace(m[0], '') } : null;
-}
 function hex_(bytes) { return bytes.map(function (b) { return ('0' + (b & 255).toString(16)).slice(-2); }).join(''); }
-function scriptApi_(method, path, body) {
-  var opt = { method: method, muteHttpExceptions: true, contentType: 'application/json', headers: { Authorization: 'Bearer ' + ScriptApp.getOAuthToken() } };
-  if (body) opt.payload = JSON.stringify(body);
-  var res = UrlFetchApp.fetch('https://script.googleapis.com/v1/projects/' + ScriptApp.getScriptId() + path, opt);
-  var code = res.getResponseCode(), txt = res.getContentText(), j = null;
-  try { j = JSON.parse(txt || '{}'); } catch (e) {}
-  if (code >= 300) {
-    var msg = (j && j.error && j.error.message) || txt || ('HTTP ' + code);
-    if (/Apps Script API|has not been used|is disabled|not enabled/i.test(msg)) msg = '這個帳號尚未開啟 Google Apps Script API。請到 https://script.google.com/home/usersettings 把它切換為「開啟」，再重新執行。';
-    else if (code === 401 || code === 403) msg = '權限不足，無法自行更新。手動部署或較早部署的系統缺少這項權限：請用部署工具執行一次「部署或更新」並依指示授權，之後就能在這裡一鍵更新。（' + msg + '）';
-    throw new Error(msg);
-  }
-  return j || {};
-}
-function isCode_(f) { return f.name === 'Code' && f.type === 'SERVER_JS'; }
-/** 指向固定版本的網頁部署（HEAD 是開發測試用，沒有版本號，不動） */
-function webDeps_() {
-  return (scriptApi_('get', '/deployments').deployments || []).filter(function (d) {
-    var c = d.deploymentConfig || {};
-    return c.versionNumber && (d.entryPoints || []).some(function (e) { return e.entryPointType === 'WEB_APP'; });
-  });
-}
-function pointDeploy_(d, ver) {
-  scriptApi_('put', '/deployments/' + d.deploymentId, { deploymentConfig: { scriptId: ScriptApp.getScriptId(), versionNumber: ver, manifestFileName: 'appsscript', description: d.deploymentConfig.description || '環境巡檢' } });
+/** 儲存區的狀態：cur／prev 是 'a'、'b' 或 ''（'' 表示用部署時裝的版本） */
+function ovState_(p) {
+  var meta = function (slot) { try { return slot ? JSON.parse(p['ov_' + slot] || 'null') : null; } catch (e) { return null; } };
+  return { cur: p.ovCur || '', prev: p.ovPrev || '', meta: meta };
 }
 function updateProgram_(m) {
   var lock = LockService.getScriptLock(); if (!lock.tryLock(30000)) return { error: '系統忙碌中，請稍後再試。' };
   try {
-    var props = PropertiesService.getScriptProperties(), done = null;
-    try { done = JSON.parse(props.getProperty('lastUpdate') || 'null'); } catch (x) {}
+    var store = PropertiesService.getScriptProperties(), p = store.getProperties(), done = null;
+    try { done = JSON.parse(p.lastUpdate || 'null'); } catch (x) {}
     // 好幾支手機同時觸發自動更新：排在後面的不必再換一次
     if (done && done.build === String(m.build) && Date.now() - done.at < 15 * 60000) return { ok: true, already: true };
     var res = UrlFetchApp.fetch(UPDATE_BASE + m.code + '?t=' + Date.now(), { muteHttpExceptions: true });
@@ -115,27 +90,19 @@ function updateProgram_(m) {
     var digest = hex_(Utilities.computeDigest(Utilities.DigestAlgorithm.SHA_256, code, Utilities.Charset.UTF_8));
     if (digest !== String(m.sha256).toLowerCase()) return { error: '下載的程式不完整（檢查碼不符），請稍後再試。' };
     if (code.indexOf('function doPost') < 0 || code.indexOf(SCHOOL_START_) >= 0 || /var CONFIG = \{/.test(code)) return { error: '下載的程式內容不正確，已停止更新。' };
-    var content = scriptApi_('get', '/content');
-    var files = content.files || [];
-    var main = files.filter(isCode_)[0];
-    if (!main) return { error: '找不到專案裡的 Code 檔。' };
-    if (!files.some(function (f) { return f.name === 'School' && f.type === 'SERVER_JS'; })) {
-      var sp = splitSchool_(main.source);   // 手動部署或舊版：先把學校設定搬到 School 檔，免得被覆蓋
-      if (!sp) return { error: '找不到學校設定（CONFIG），已停止更新。' };
-      files.push({ name: 'School', type: 'SERVER_JS', source: sp.school });
-    }
-    main.source = code;
-    scriptApi_('put', '/content', { files: files });
-    var ver = scriptApi_('post', '/versions', { description: '更新試算表程式 ' + m.build });
-    var deps = webDeps_();
-    if (!deps.length) return { error: '程式已更新，但找不到網頁部署；請以部署工具執行一次「部署或更新」。' };
-    var before = deps[0].deploymentConfig.versionNumber;
-    deps.forEach(function (d) { pointDeploy_(d, ver.versionNumber); });
-    // 記下換之前的版本，選單「還原上一版」用
-    props.setProperty('rollback', JSON.stringify({ from: ver.versionNumber, to: before, fromBuild: String(m.build), toBuild: String(CODE_BUILD) }));
-    props.setProperty('lastUpdate', JSON.stringify({ build: String(m.build), at: Date.now() }));
-    props.deleteProperty('skipBuild');
-    return { ok: true, version: ver.versionNumber, deployments: deps.length };
+    if (code.indexOf('var CODE_BUILD' + " = '" + m.build + "'") < 0) return { error: '下載的程式版本和更新資訊不一致，已停止更新。' };   // 字串拆開寫，免得被當成版本號那一行
+    try { new Function(code); } catch (x) { return { error: '下載的程式無法執行（' + x.message + '），已停止更新。' }; }   // 只檢查語法，不執行
+    var st = ovState_(p), slot = st.cur === 'a' ? 'b' : 'a', n = Math.ceil(code.length / OV_CHUNK_), w = {};
+    for (var i = 0; i < n; i++) w['ov_' + slot + '_' + i] = code.slice(i * OV_CHUNK_, (i + 1) * OV_CHUNK_);
+    w['ov_' + slot] = JSON.stringify({ build: String(m.build), n: n, len: code.length, sha256: digest, at: Date.now() });
+    store.setProperties(w);
+    Object.keys(p).forEach(function (k) {   // 清掉這個位置上一版多出來的段落
+      var mm = k.match(/^ov_([ab])_(\d+)$/); if (mm && mm[1] === slot && Number(mm[2]) >= n) store.deleteProperty(k);
+    });
+    store.setProperties({ ovCur: slot, ovPrev: st.cur, lastUpdate: JSON.stringify({ build: String(m.build), at: Date.now() }),
+      rollback: JSON.stringify({ fromBuild: String(m.build), toBuild: String(CODE_BUILD) }) });
+    store.deleteProperty('skipBuild'); store.deleteProperty('ovError');
+    return { ok: true, slot: slot };
   } catch (e) {
     return { error: e.message };
   } finally { lock.releaseLock(); }
@@ -145,33 +112,23 @@ function updateProgram_(m) {
 function rollbackProgram_() {
   var lock = LockService.getScriptLock(); if (!lock.tryLock(30000)) return { error: '系統忙碌中，請稍後再試。' };
   try {
-    var props = PropertiesService.getScriptProperties(), rb = null;
-    try { rb = JSON.parse(props.getProperty('rollback') || 'null'); } catch (x) {}
-    if (!rb || !rb.to) return { error: '沒有可以還原的紀錄。' };
-    var deps = webDeps_();
-    if (!deps.length) return { error: '找不到網頁部署。' };
-    if (deps.some(function (d) { return d.deploymentConfig.versionNumber !== rb.from; })) return { error: '更新之後系統又有其他變動（例如用部署工具更新過），無法在這裡還原；請改用部署工具執行「部署或更新」。' };
-    var old = (scriptApi_('get', '/content?versionNumber=' + rb.to).files || []).filter(isCode_)[0];
-    var cur = scriptApi_('get', '/content'), files = cur.files || [], main = files.filter(isCode_)[0];
-    if (!old || !main) return { error: '讀不到上一版的程式。' };
-    var src = old.source;
-    if (files.some(function (f) { return f.name === 'School'; }) && (src.indexOf(SCHOOL_START_) >= 0 || /var CONFIG = \{/.test(src))) {
-      var sp = splitSchool_(src); if (sp) src = sp.code;   // 上一版還沒拆出學校設定：只取通用部分，學校設定以 School 檔為準
-    }
-    main.source = src;
-    scriptApi_('put', '/content', { files: files });
-    deps.forEach(function (d) { pointDeploy_(d, rb.to); });
-    props.deleteProperty('rollback'); props.deleteProperty('lastUpdate');
-    props.setProperty('skipBuild', rb.fromBuild);
+    var store = PropertiesService.getScriptProperties(), p = store.getProperties(), rb = null;
+    try { rb = JSON.parse(p.rollback || 'null'); } catch (x) {}
+    if (!rb || !p.ovCur) return { error: '沒有可以還原的紀錄。' };
+    var st = ovState_(p), cm = st.meta(st.cur);
+    if (!cm || cm.build !== rb.fromBuild) return { error: '更新之後系統又有其他變動，無法在這裡還原；請改用部署工具執行「部署或更新」。' };
+    if (String(CODE_BUILD) !== cm.build) return { error: '目前執行的是部署工具裝上的版本（' + CODE_BUILD + '），沒有可以還原的雲端更新。' };
+    store.setProperties({ ovCur: st.prev, ovPrev: '', skipBuild: rb.fromBuild });
+    store.deleteProperty('rollback'); store.deleteProperty('lastUpdate');
     return { ok: true, build: rb.toBuild, skipped: rb.fromBuild };
   } catch (e) {
     return { error: e.message };
   } finally { lock.releaseLock(); }
 }
 function menuRollbackProgram() {
-  var ui = SpreadsheetApp.getUi(), rb = null;
-  try { rb = JSON.parse(PropertiesService.getScriptProperties().getProperty('rollback') || 'null'); } catch (e) {}
-  if (!rb) { ui.alert('沒有可以還原的版本', '「還原上一版」只能退回由「更新試算表程式」或自動更新換上的版本，目前沒有這樣的紀錄。', ui.ButtonSet.OK); return; }
+  var ui = SpreadsheetApp.getUi(), rb = null, p = PropertiesService.getScriptProperties().getProperties();
+  try { rb = JSON.parse(p.rollback || 'null'); } catch (e) {}
+  if (!rb || !p.ovCur) { ui.alert('沒有可以還原的版本', '「還原上一版」只能退回由「更新試算表程式」或自動更新換上的版本，目前沒有這樣的紀錄。', ui.ButtonSet.OK); return; }
   var ok = ui.alert('還原上一版', '目前版本：' + rb.fromBuild + '\n還原為：' + rb.toBuild + '\n\n只會更換程式，登記資料、網址、存取密碼與學校設定都不變。還原後，自動更新會略過 ' + rb.fromBuild + '，等有更新的版本才會再自動更新。要還原嗎？', ui.ButtonSet.YES_NO);
   if (ok !== ui.Button.YES) return;
   var r = rollbackProgram_();
@@ -214,19 +171,24 @@ function apiAutoUpdate(pin) {
   return { ok: true, build: m.build, already: !!r.already };
 }
 
-var SELF_SCOPES_ = ['spreadsheets', 'drive', 'script.container.ui', 'script.external_request', 'script.projects', 'script.deployments'].map(function (x) { return 'https://www.googleapis.com/auth/' + x; });
-/** 部署工具完成前的自我檢查：試算表、Apps Script API（自動更新用）、連到 GitHub 更新網站，三項都要通過 */
+var SELF_SCOPES_ = ['spreadsheets', 'drive', 'script.container.ui', 'script.external_request'].map(function (x) { return 'https://www.googleapis.com/auth/' + x; });
+/** 部署工具完成前的自我檢查：試算表、程式儲存區（自動更新用）、連到 GitHub 更新網站，三項都要通過 */
 function apiSelfCheck(pin) {
   var e = check_(pin); if (e) return e;
-  var r = { ok: false, build: String(CODE_BUILD), sheet: false, api: false, fetch: false };
+  var r = { ok: false, build: String(CODE_BUILD), sheet: false, store: false, fetch: false };
   try { setSheet_(); autoUpdateOn_(); r.sheet = true; } catch (x) { r.sheetMsg = String(x && x.message || x); }
-  try { scriptApi_('get', ''); scriptApi_('get', '/deployments'); r.api = true; } catch (x) { r.apiMsg = String(x && x.message || x); }
+  try {
+    var st = PropertiesService.getScriptProperties(), k = 'selfCheck', v = String(Date.now());
+    st.setProperty(k, v); r.store = st.getProperty(k) === v; st.deleteProperty(k);
+  } catch (x) { r.storeMsg = String(x && x.message || x); }
   try {   // 列出沒授權到的權限（Google 授權畫面可以只勾部分）
     var info = ScriptApp.getAuthorizationInfo(ScriptApp.AuthMode.FULL), got = info.getAuthorizedScopes ? info.getAuthorizedScopes() : null;
     if (got) r.missing = SELF_SCOPES_.filter(function (x) { return got.indexOf(x) < 0; });
   } catch (x) {}
   var m = latestProgram_(); r.fetch = !m.error; if (m.error) r.fetchMsg = m.error;
-  r.ok = r.sheet && r.api && r.fetch;
+  var G = typeof globalThis !== 'undefined' ? globalThis : Function('return this')();
+  if (G.__campusOverlayError) r.overlayError = G.__campusOverlayError;
+  r.ok = r.sheet && r.store && r.fetch;
   return r;
 }
 
@@ -614,7 +576,7 @@ function markScores_(term) {
 }
 
 /** 重算扣分總表與扣分明細。force = true 時每個學期都重算 */
-var CODE_BUILD = '2026-12-10 12:03';   // 建置時填入版本；部署新版後第一次開啟網頁，會依新版的計算方式重算所有扣分表
+var CODE_BUILD = '2026-12-10 14:53';   // 建置時填入版本；部署新版後第一次開啟網頁，會依新版的計算方式重算所有扣分表
 
 function refreshScores_(force) {
   if (ensureZones_()) force = true;   // 掃區表是空的：先補上，全部班級才會出現在扣分總表
@@ -886,3 +848,29 @@ function matrixTable(M,formulas){
   return [head].concat(body).concat([foot]);
 }
 /* ===== 共用段落結束 ===== */
+
+/* ---------------- 載入雲端更新的版本（必須放在檔案最後） ----------------
+ * 「更新試算表程式」（手動或自動）把新版通用程式存在 Script Properties；每次執行時在這裡載入，覆蓋上面的函式。
+ * 只有比部署時裝的版本新才載入；載入失敗就停用它、繼續用部署時的版本，並把原因記下來（自我檢查會回報）。
+ * 載入的新版本身也含有這一段，用 globalThis 上的旗標避免重複載入。 */
+(function () {
+  var G = typeof globalThis !== 'undefined' ? globalThis : Function('return this')();
+  if (G.__campusOverlayDone) return;
+  G.__campusOverlayDone = true;
+  var store, p, slot, meta;
+  try {
+    store = PropertiesService.getScriptProperties(); p = store.getProperties(); slot = p.ovCur;
+    if (!slot) return;
+    meta = JSON.parse(p['ov_' + slot] || 'null');
+    if (!meta || !(String(meta.build) > String(CODE_BUILD))) return;   // 部署時裝的版本比較新（或一樣）：不用儲存區的
+    var parts = [];
+    for (var i = 0; i < meta.n; i++) parts.push(p['ov_' + slot + '_' + i] || '');
+    var src = parts.join('');
+    if (src.length !== meta.len) throw new Error('儲存的程式不完整');
+    (0, eval)(src);
+    G.__campusOverlayBuild = meta.build;
+  } catch (e) {
+    G.__campusOverlayError = (meta && meta.build || '') + ' ' + String(e && e.message || e);
+    try { if (store && slot) store.setProperties({ ovCur: '', ovError: G.__campusOverlayError }); } catch (x) {}
+  }
+})();
